@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Control y monitoreo de sensores desde Raspberry Pi · Grupo C" />
+    <title>Panel de sensores · Grupo C</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="css/styles.css?v=final-1" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="page-header">
+        <div><p class="eyebrow">GRUPO C · SOLEMNE 2</p><h1>Panel de sensores</h1></div>
+        <label class="theme-switch"><input id="theme-switch" type="checkbox" /><span class="switch-track"><span class="switch-thumb"></span></span>Blanco y negro</label>
+      </header>
+      <section id="static-hosting-notice" class="control-panel" aria-labelledby="static-hosting-title" hidden>
+        <h2 id="static-hosting-title">Abre el backend para utilizar el panel</h2>
+        <p>Esta página está alojada como un sitio estático. Puedes recorrer la interfaz, pero las placas, las sesiones y los datos se consultan desde el programa Python del PC o de la Raspberry.</p>
+        <p>Si Python está funcionando en este PC, utiliza este acceso:</p>
+        <a id="open-connected-panel" class="download-link" href="http://127.0.0.1:8001/#ensayos">Abrir panel conectado en este PC</a>
+        <p>Para una Raspberry en tu red, abre su dirección: <code>http://IP_DE_LA_RASPBERRY:8001/</code>.</p>
+        <p class="hint">Inicia Python desde MicroP. En Windows: <code>.\.venv\Scripts\python.exe -m backend</code>. En Raspberry: <code>.venv/bin/python -m backend --host 0.0.0.0</code>.</p>
+      </section>
+      <section class="control-panel service-panel" aria-label="Estado del backend">
+        <div class="service-summary"><div><span>Backend</span><strong id="service-status" role="status">Conectando…</strong></div><div><span>Almacenamiento</span><strong id="storage-status">Comprobando…</strong></div></div>
+        <button id="refresh-ports" class="secondary" type="button" disabled>Actualizar puertos</button>
+        <p id="service-error" class="hint" hidden></p>
+        <p id="backend-location" class="hint" role="status"></p>
+      </section>
+      <section id="gateway-panel" class="control-panel" aria-labelledby="gateway-title" hidden>
+        <h2 id="gateway-title">Uno maestro · Nano 33 BLE esclavo</h2>
+        <p>Una conexión UART con Raspberry. El Uno coordina al Nano por D2/D3; cada placa conserva sus sensores y capturas.</p>
+        <label class="port-field">UART del maestro<select id="gateway-port" disabled aria-label="UART del Uno maestro"></select></label>
+        <div class="button-row"><button id="gateway-connect" type="button" disabled>Conectar maestro y esclavo</button><button id="gateway-disconnect" class="secondary" type="button" disabled>Desconectar enlace</button></div>
+        <p id="gateway-state" class="hint" role="status"></p>
+        <p class="hint">Raspberry–Uno: 115200, 8N1. Uno–Nano: 9600, 8N1, consultas del maestro. Configura las placas después de conectar.</p>
+      </section>
+      <div id="message" class="message" role="status" aria-live="polite" hidden></div>
+      <nav class="panel-navigation" aria-label="Secciones del panel"><button id="show-sensors" type="button" aria-pressed="true">Sensores</button><button id="show-experiments" class="secondary" type="button" aria-pressed="false">Ensayos y dataset</button><button id="show-access" class="secondary" type="button" aria-pressed="false">Acceso y ML</button></nav>
+      <aside id="active-access-bar" class="control-panel active-trial" aria-label="Modo de acceso activo" hidden><div><strong>Acceso y ML activo</strong><p id="active-access-state" role="status"></p></div><button id="active-access-stop" type="button">Desactivar acceso y ML</button></aside>
+      <aside id="active-trial-bar" class="control-panel active-trial" aria-label="Ensayo activo" hidden><div><strong>Ensayo activo</strong><p id="active-trial-status" role="status"></p></div><button id="active-trial-stop" type="button">Detener ensayo activo</button></aside>
+      <div id="sensor-section">
+      <section id="boards" class="board-grid" aria-label="Control de las placas"></section>
+      <section class="section-heading"><h2>Sensores</h2><p>Hasta 300 lecturas recientes por placa</p></section>
+      <section id="sensors" class="sensor-grid" aria-label="Configuración y lecturas de sensores"></section>
+      <section class="control-panel capture-panel" aria-labelledby="captures-title">
+        <div class="section-heading"><h2 id="captures-title">Capturas guardadas</h2><label class="capture-filter">Origen<select id="capture-origin"><option value="">Todas las placas</option><option value="UNO">Uno</option><option value="NANO">Nano</option></select></label></div>
+        <p id="capture-error" class="hint" role="status" hidden></p>
+        <div class="table-scroll"><table class="capture-table"><thead><tr><th scope="col">Placa</th><th scope="col">Inicio</th><th scope="col">Estado</th><th scope="col">Lecturas</th><th scope="col">Archivo</th></tr></thead><tbody id="captures"><tr><td colspan="5">Cargando capturas…</td></tr></tbody></table></div>
+        <div class="pagination"><button id="captures-previous" class="secondary" type="button" disabled>Más recientes</button><span id="capture-page" role="status">Página 1</span><button id="captures-next" class="secondary" type="button" disabled>Más antiguas</button></div>
+      </section>
+      <section class="control-panel" aria-labelledby="incidents-title">
+        <div class="section-heading"><h2 id="incidents-title">Actividad e incidencias</h2><button id="download-incidents" class="secondary" type="button" disabled>Incidencias CSV</button></div>
+        <p id="incident-error" class="hint" role="status" hidden></p>
+        <ol id="incidents" class="incident-list"><li>Cargando actividad…</li></ol>
+      </section>
+      </div>
+      <section id="experiment-section" hidden></section>
+      <section id="access-section" hidden></section>
+      <noscript>Activa JavaScript para utilizar el panel.</noscript>
+    </main>
+    <script type="module" src="js/panel.js"></script>
+  </body>
+</html>

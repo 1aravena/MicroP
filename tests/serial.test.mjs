@@ -1,152 +1,177 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SerialConnection, describeConnectionError, findAuthorizedPort } from "../js/serial.js";
-import { BOARDS } from "../js/boards.js";
+import { BOARD_USB_FILTERS, SerialConnection, describeConnectionError, findAuthorizedPort } from "../js/serial.js";
+import { FakePort, FakeSerial, tick } from "./helpers/fake-serial.mjs";
 
-test("mantiene conexiones independientes y rechaza reutilizar el mismo puerto", async (t) => {
-  const bus = new EventTarget();
-  let requested;
-  bus.requestPort = async () => requested;
-  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { serial: bus } });
-  t.after(() => { if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator); else delete globalThis.navigator; });
-  const lines = { uno: [], nano: [] };
-  const disconnected = [];
-  function port() {
-    const result = { opens: 0, closes: 0, commands: [] };
-    result.open = async () => {
-      result.opens += 1;
-      result.readable = new ReadableStream({ start(controller) { result.input = controller; } });
-      result.writable = new WritableStream({ write(data) {
-        const command = new TextDecoder().decode(data).trim();
-        result.commands.push(command);
-        result.input.enqueue(new TextEncoder().encode(`@OK,${command.split(",")[0]}\n`));
-      } });
-    };
-    result.close = async () => { result.closes += 1; };
-    result.setSignals = async (signals) => { result.signals = signals; };
-    return result;
-  }
-  const unoPort = port();
-  const nanoPort = port();
-  const connection = (id) => new SerialConnection({ onLine: (line) => lines[id].push(line), onDisconnect: () => disconnected.push(id), onError: (error) => { throw error; } });
-  const uno = connection("uno");
-  const nano = connection("nano");
-  t.after(async () => { await uno.disconnect(); await nano.disconnect(); });
-  requested = unoPort;
-  await uno.connect();
-  assert.deepEqual(unoPort.signals, { dataTerminalReady: true, requestToSend: true });
-  await assert.rejects(nano.connect({ excludedPorts: [uno.port] }), /otra placa/);
-  assert.equal(unoPort.opens, 1);
-  assert.equal(unoPort.closes, 0);
-  assert.equal(uno.connected, true);
-  requested = nanoPort;
-  await nano.connect({ excludedPorts: [uno.port] });
-  await Promise.all([uno.sendCommand("CONFIG,4,5,6,7,8,1,0,0,1,1"), nano.sendCommand("START")]);
-  assert.deepEqual(unoPort.commands, ["CONFIG,4,5,6,7,8,1,0,0,1,1"]);
-  assert.deepEqual(nanoPort.commands, ["START"]);
-  unoPort.input.enqueue(new TextEncoder().encode("1000,42.5,NA,"));
-  unoPort.input.enqueue(new TextEncoder().encode("NA,180.5,0\r\n"));
-  await new Promise(setImmediate);
-  assert.equal(lines.uno.at(-1), "1000,42.5,NA,NA,180.5,0");
-  assert.deepEqual(lines.nano, ["@OK,START"]);
-  const event = new Event("disconnect");
-  Object.defineProperty(event, "port", { value: nanoPort });
-  bus.dispatchEvent(event);
-  nanoPort.input.close();
-  await new Promise(setImmediate);
-  assert.deepEqual(disconnected, ["nano"]);
-  assert.equal(uno.connected, true);
-  assert.equal(nano.connected, false);
-  await uno.disconnect();
-  assert.equal(unoPort.closes, 1);
-});
-
-test("una respuesta asincrona READ no rechaza un comando en curso ni acepta prefijos incompletos", async () => {
-  const lines = [];
-  const serial = new SerialConnection({ onLine: (line) => lines.push(line), onDisconnect() {}, onError() {} });
-  let acknowledged = false;
-  serial.pendingCommand = { expected: "@OK,START", resolve() { acknowledged = true; }, reject() { assert.fail("READ no debe rechazar START"); }, timeout: null };
-  serial.processLine("@ERR,READ,BH1750");
-  serial.processLine("@OK,STARTING");
-  assert.equal(acknowledged, false);
-  serial.processLine("@OK,START");
-  assert.equal(acknowledged, true);
-  assert.equal(serial.pendingCommand, null);
-  assert.equal(lines.length, 3);
-});
-
-test("un firmware que solo envia NANO_OK produce un diagnostico concreto al vencer STOP", async (t) => {
+test("espera READY despues de 1,5 s y activa DTR/RTS antes de identificar el UNO", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const serial = new SerialConnection({ onLine() {}, onDisconnect() {}, onError() {} });
-  serial.connected = true;
-  serial.writer = { async write() {} };
-  serial.processLine("Arduino Uno preparado");
-  serial.processLine("Esperando datos del Nano...");
-  serial.processLine("NANO_OK");
-  serial.processLine("NANO_OK");
-  const pending = serial.sendCommand("STOP");
-  const rejected = assert.rejects(pending, (error) => {
+  const port = new FakePort("UNO");
+  let signals;
+  port.setSignals = async value => { signals = value; };
+  const connection = new SerialConnection({ serialApi: new FakeSerial(port) });
+  t.after(() => connection.disconnect());
+  const connecting = connection.connect().then(async () => {
+    assert.equal(await connection.sendCommand("INFO"), "@OK,INFO,2,UNO");
+    assert.equal(await connection.sendCommand("STOP"), "@OK,STOP");
+  });
+  await new Promise(setImmediate);
+  t.mock.timers.tick(2000);
+  await new Promise(setImmediate);
+  assert.deepEqual(port.commands, []);
+  assert.deepEqual(signals, { dataTerminalReady: true, requestToSend: true });
+  port.emit("\0\0@READY,2,UNO\r\n");
+  await connecting;
+  assert.deepEqual(port.commands, ["INFO", "STOP"]);
+});
+
+test("una placa ya encendida se identifica al vencer la espera sin otro READY", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const port = new FakePort("NANO");
+  const connection = new SerialConnection({ serialApi: new FakeSerial(port) });
+  t.after(() => connection.disconnect());
+  const connecting = connection.connect();
+  await new Promise(setImmediate);
+  t.mock.timers.tick(3500);
+  await connecting;
+  assert.equal(await connection.sendCommand("INFO"), "@OK,INFO,2,NANO");
+});
+
+test("cerrar durante el arranque libera la espera y el puerto", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const port = new FakePort("UNO");
+  const connection = new SerialConnection({ serialApi: new FakeSerial(port) });
+  const connecting = assert.rejects(connection.connect(), /desconecto/);
+  await new Promise(setImmediate);
+  await connection.disconnect();
+  await connecting;
+  assert.equal(port.opened, false);
+  assert.equal(connection.port, null);
+});
+
+test("selecciona un unico puerto autorizado y evita decidir entre placas ambiguas", () => {
+  const port = (usbVendorId, usbProductId) => ({ getInfo: () => ({ usbVendorId, usbProductId }) });
+  const uno = port(0x2341, 0x0043);
+  const clone = port(0x1a86, 0x7523);
+  const nano = port(0x2341, 0x805a);
+  assert.equal(findAuthorizedPort([uno, nano], BOARD_USB_FILTERS.UNO), uno);
+  assert.equal(findAuthorizedPort([clone], BOARD_USB_FILTERS.UNO), clone);
+  assert.equal(findAuthorizedPort([uno, clone], BOARD_USB_FILTERS.UNO), null);
+  assert.equal(findAuthorizedPort([nano], BOARD_USB_FILTERS.UNO), null);
+});
+
+test("reutiliza permisos existentes y excluye puertos ocupados por otra conexion", async t => {
+  const uno = new FakePort("UNO");
+  const nano = new FakePort("NANO");
+  uno.getInfo = () => BOARD_USB_FILTERS.UNO[0];
+  nano.getInfo = () => BOARD_USB_FILTERS.NANO[0];
+  const api = new FakeSerial();
+  api.getPorts = async () => [uno, nano];
+  const a = new SerialConnection({ serialApi: api, usbFilters: BOARD_USB_FILTERS.UNO, resetMs: 0 });
+  const b = new SerialConnection({ serialApi: api, usbFilters: BOARD_USB_FILTERS.NANO, resetMs: 0 });
+  t.after(async () => { await a.disconnect(); await b.disconnect(); });
+  await a.connect();
+  assert.equal(findAuthorizedPort([uno], BOARD_USB_FILTERS.UNO), null);
+  await b.connect();
+  assert.equal(await a.sendCommand("INFO"), "@OK,INFO,2,UNO");
+  assert.equal(await b.sendCommand("INFO"), "@OK,INFO,2,NANO");
+  await a.disconnect();
+  assert.equal(findAuthorizedPort([uno], BOARD_USB_FILTERS.UNO), uno);
+  await a.connect();
+  assert.equal(a.port, uno);
+});
+
+test("un timeout incluye el comando y el texto del firmware recibido", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const connection = new SerialConnection({ timeoutMs: 100 });
+  connection.connected = true;
+  connection.writer = { write() {} };
+  connection.processLine("NANO_OK");
+  connection.processLine("NANO_OK");
+  const pending = assert.rejects(connection.sendCommand("INFO"), error => {
     assert.equal(error.code, "COMMAND_TIMEOUT");
-    assert.equal(error.command, "STOP");
-    assert.deepEqual(error.receivedLines, ["Arduino Uno preparado", "Esperando datos del Nano...", "NANO_OK"]);
-    const description = describeConnectionError(new Error("fallo", { cause: error }), "Arduino UNO");
-    assert.match(description, /se abrio/);
-    assert.match(description, /NANO_OK/);
-    assert.match(description, /arduino\/integrado\/integrado.ino/);
+    assert.equal(error.command, "INFO");
+    assert.deepEqual(error.receivedLines, ["NANO_OK"]);
+    assert.match(error.message, /NANO_OK/);
+    assert.match(error.message, /protocolo 2/);
     return true;
   });
-  await Promise.resolve();
-  t.mock.timers.tick(4000);
-  await rejected;
-  assert.equal(serial.pendingCommand, null);
+  t.mock.timers.tick(100);
+  await pending;
 });
 
-test("un puerto ocupado muestra como liberarlo sin confundirlo con falta de USB", () => {
-  const description = describeConnectionError(new DOMException("Failed to open serial port.", "NetworkError"), "Arduino Nano 33 BLE");
-  assert.match(description, /Arduino Nano 33 BLE/);
-  assert.match(description, /ocupado/);
-  assert.match(description, /Monitor Serial/);
+test("un puerto ocupado indica como liberarlo y no queda reservado", async () => {
+  const port = new FakePort("UNO");
+  const open = port.open.bind(port);
+  port.open = async () => { throw new DOMException("Failed to open serial port.", "NetworkError"); };
+  const api = new FakeSerial(port, port);
+  const connection = new SerialConnection({ serialApi: api, resetMs: 0 });
+  await assert.rejects(connection.connect(), /Monitor Serial/);
+  assert.equal(connection.port, null);
+  assert.match(describeConnectionError(new DOMException("Failed to open serial port.", "NetworkError")), /ocupado/);
+  port.open = open;
+  await connection.connect();
+  await connection.disconnect();
 });
 
-test("reutiliza solo un puerto autorizado que coincida con la placa elegida", () => {
-  const uno = { getInfo: () => ({ usbVendorId: 0x1a86, usbProductId: 0x7523 }) };
-  const nano = { getInfo: () => ({ usbVendorId: 0x2341, usbProductId: 0x805a }) };
-  const ports = [uno, nano];
-  assert.equal(findAuthorizedPort(ports, BOARDS.uno.usbFilters), uno);
-  assert.equal(findAuthorizedPort(ports, BOARDS.nano.usbFilters), nano);
-  assert.equal(findAuthorizedPort(ports, BOARDS.uno.usbFilters, [uno]), null);
-  assert.equal(findAuthorizedPort([], BOARDS.nano.usbFilters), null);
-  assert.equal(findAuthorizedPort([uno, uno], BOARDS.uno.usbFilters), null);
-  assert.equal(findAuthorizedPort([{ getInfo: () => ({ usbVendorId: 42, usbProductId: 42 }) }], BOARDS.uno.usbFilters), null);
+test("reconstruye lineas fragmentadas y descarta por completo una linea demasiado larga", async () => {
+  const port = new FakePort("UNO"); const lines = []; const errors = [];
+  const connection = new SerialConnection({ serialApi: new FakeSerial(port), resetMs: 0, onLine: line => lines.push(line), onError: error => errors.push(error) });
+  await connection.connect();
+  port.emit("UNO,1,10"); port.emit("00,20,NA,NA,100,0\r\n");
+  port.emit("x".repeat(600)); port.emit("INVALID_SUFFIX\n@OK,STOP\n");
+  await tick();
+  assert.deepEqual(lines, ["UNO,1,1000,20,NA,NA,100,0", "@OK,STOP"]);
+  assert.equal(errors.length, 1);
+  await connection.disconnect();
+});
+test("un puerto no puede asignarse a las dos placas", async () => {
+  const port = new FakePort("UNO"); const api = new FakeSerial(port, port);
+  const a = new SerialConnection({ serialApi: api, resetMs: 0 });
+  const b = new SerialConnection({ serialApi: api, resetMs: 0 });
+  await a.connect(); await assert.rejects(b.connect(), /ya esta asignado/);
+  assert.equal(a.connected, true); await a.disconnect();
+});
+test("ENABLE solo acepta la respuesta de su sensor y valor; errores de lectura no cancelan comandos", async () => {
+  const port = new FakePort("UNO", { reply: false }); const api = new FakeSerial(port);
+  const connection = new SerialConnection({ serialApi: api, resetMs: 0, timeoutMs: 100 });
+  await connection.connect(); const reply = connection.sendCommand("ENABLE,SOUND,0");
+  port.emit("@OK,ENABLE,PIR,0\n@OK,ENABLE,SOUND,1\n@ERR,READ,BH1750\n"); await tick();
+  assert.ok(connection.pendingCommand);
+  port.emit("@OK,ENABLE,SOUND,0\n"); assert.equal(await reply, "@OK,ENABLE,SOUND,0");
+  await connection.disconnect();
+});
+test("un timeout de Uno y su desconexion no afectan comandos del Nano", async () => {
+  const uno = new FakePort("UNO", { reply: false }); const nano = new FakePort("NANO");
+  const api = new FakeSerial(uno, nano); let lost = 0;
+  const a = new SerialConnection({ serialApi: api, resetMs: 0, timeoutMs: 15, onDisconnect: () => lost++ });
+  const b = new SerialConnection({ serialApi: api, resetMs: 0 });
+  await a.connect(); await b.connect();
+  await assert.rejects(a.sendCommand("START"), /no respondio/);
+  api.unplug(uno); await tick();
+  assert.equal(lost, 1); assert.equal(b.connected, true);
+  assert.equal(await b.sendCommand("INFO"), "@OK,INFO,2,NANO");
+  await a.disconnect(); await b.disconnect();
+});
+test("errores de control y reinicios rechazan el comando pendiente", async () => {
+  const port = new FakePort("UNO", { reply: false });
+  const connection = new SerialConnection({ serialApi: new FakeSerial(port), resetMs: 0 });
+  await connection.connect();
+  const config = connection.sendCommand("CONFIG"); const failed = assert.rejects(config, /@ERR,CONFIG/);
+  port.emit("@ERR,CONFIG,FORMAT\n"); await failed;
+  const start = connection.sendCommand("START"); const reset = assert.rejects(start, /reinicio/);
+  port.emit("@READY,2,UNO\n"); await reset;
+  await connection.disconnect();
 });
 
-test("espera el aviso de arranque del UNO antes de terminar la conexion", async (t) => {
-  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  let input;
-  const port = {
-    async open() {
-      this.readable = new ReadableStream({ start(controller) { input = controller; } });
-      this.writable = new WritableStream();
-    },
-    async setSignals() {},
-    async close() {},
-  };
-  const bus = new EventTarget();
-  bus.requestPort = async () => port;
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { serial: bus } });
-  const serial = new SerialConnection({ onLine() {}, onDisconnect() {}, onError() {} });
-  t.after(async () => {
-    await serial.disconnect();
-    if (originalNavigator) Object.defineProperty(globalThis, "navigator", originalNavigator);
-    else delete globalThis.navigator;
-  });
-  let resolved = false;
-  const connecting = serial.connect().then(() => { resolved = true; });
-  await new Promise(setImmediate);
-  assert.equal(resolved, false);
-  input.enqueue(new TextEncoder().encode("@READY\r\n"));
-  await connecting;
-  assert.equal(resolved, true);
-  assert.equal(serial.ready, true);
+test("un fallo tardio de escritura no rechaza el siguiente comando", async () => {
+  const connection = new SerialConnection({ timeoutMs: 15 });
+  let rejectFirst;
+  let writes = 0;
+  connection.connected = true;
+  connection.writer = { write() { return ++writes === 1 ? new Promise((_, reject) => { rejectFirst = reject; }) : Promise.resolve(); } };
+  await assert.rejects(connection.sendCommand("START"), /no respondio/);
+  const next = connection.sendCommand("STOP");
+  rejectFirst(new Error("fallo anterior")); await tick();
+  assert.equal(connection.pendingCommand.kind, "STOP");
+  connection.processLine("@OK,STOP"); assert.equal(await next, "@OK,STOP");
 });

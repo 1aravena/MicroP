@@ -1,0 +1,10 @@
+.venv/
+.venv-ml/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/
+backend/config.local.json
+node_modules/
+*.log
+
