@@ -27,6 +27,7 @@ BH1750 lightMeter;
 bool configured = false;
 bool capturing = false;
 bool bh1750Ready = false;
+bool wireReady = false;
 unsigned long captureStartedMs = 0;
 unsigned long lastSampleMs = 0;
 
@@ -36,8 +37,7 @@ bool inputOverflow = false;
 
 void setup() {
   Serial.begin(115200);
-  Wire.begin();                         // En Arduino Uno: SDA=A4 y SCL=A5.
-  bh1750Ready = lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE);
+  // I2C se inicia solo si esta placa tiene asignado el BH1750.
   Serial.println(F("@READY"));
 }
 
@@ -220,6 +220,10 @@ void releasePins(const SensorConfig &oldConfig) {
 
 bool ensureBh1750() {
   if (bh1750Ready) return true;
+  if (!wireReady) {
+    Wire.begin();                       // UNO y Nano 33 BLE: SDA=A4 y SCL=A5.
+    wireReady = true;
+  }
   bh1750Ready = lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE);
   return bh1750Ready;
 }

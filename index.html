@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Adquisicion de sensores con Arduino Uno mediante Web Serial." />
-    <title>Panel de sensores · Arduino Uno</title>
+    <meta name="description" content="Adquisicion de sensores con Arduino UNO y Nano 33 BLE mediante USB y Web Serial." />
+    <title>Panel de sensores · Arduino UNO y Nano 33 BLE</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="css/styles.css" />
   </head>
@@ -15,7 +15,7 @@
       <section class="control-panel" aria-labelledby="control-title">
         <div class="control-heading">
           <div>
-            <h2 id="control-title">Arduino Uno</h2>
+            <h2 id="control-title">Panel de sensores</h2>
             <p>Conexion: <strong id="connection-status">Desconectado</strong></p>
           </div>
           <div class="control-actions">
@@ -28,12 +28,33 @@
           </div>
         </div>
 
+        <div class="board-settings">
+          <label class="board-mode-label" for="board-mode">Placas de la captura
+            <select id="board-mode" aria-describedby="board-help">
+              <option value="uno">Arduino UNO</option>
+              <option value="nano">Arduino Nano 33 BLE</option>
+              <option value="both" selected>Ambas placas</option>
+            </select>
+          </label>
+          <p id="board-help" class="hint">Conecta la placa por USB y selecciona su puerto. Cierra antes el Monitor Serial.</p>
+        </div>
+
+        <div class="board-connections" aria-label="Conexion de placas">
+          <div id="uno-connection" class="board-connection">
+            <div><strong>Arduino UNO</strong><span id="uno-status">Desconectado · 5 V</span></div>
+            <button id="connect-btn" type="button">Conectar UNO</button>
+          </div>
+          <div id="nano-connection" class="board-connection">
+            <div><strong>Arduino Nano 33 BLE</strong><span id="nano-status">Desconectado · 3,3 V</span></div>
+            <button id="nano-connect-btn" type="button">Conectar Nano 33 BLE</button>
+          </div>
+        </div>
+
         <div id="message" class="message" data-level="info" role="status" aria-live="polite">
-          Conecta el Arduino para comenzar.
+          Selecciona las placas y conectalas para comenzar.
         </div>
 
         <div class="button-row">
-          <button id="connect-btn" type="button">Conectar Arduino</button>
           <button id="apply-btn" type="button" disabled>Aplicar configuracion</button>
           <button id="start-btn" type="button" disabled>Iniciar captura</button>
           <button id="stop-btn" class="secondary" type="button" disabled>Detener captura</button>
@@ -56,6 +77,11 @@
             </div>
             <label class="toggle"><input id="hc-enabled" type="checkbox" checked /><span>Activo</span></label>
           </div>
+          <label class="sensor-board-label" for="hc-board">Placa del sensor
+            <select id="hc-board" class="sensor-board-select" data-sensor="hc">
+              <option value="uno">Arduino UNO</option><option value="nano">Arduino Nano 33 BLE</option>
+            </select>
+          </label>
           <div class="pin-row">
             <label>Trigger <select id="hc-trigger" class="pin-select" data-default="4"></select></label>
             <label>Echo <select id="hc-echo" class="pin-select" data-default="5"></select></label>
@@ -79,6 +105,11 @@
             </div>
             <label class="toggle"><input id="pir-enabled" type="checkbox" checked /><span>Activo</span></label>
           </div>
+          <label class="sensor-board-label" for="pir-board">Placa del sensor
+            <select id="pir-board" class="sensor-board-select" data-sensor="pir">
+              <option value="uno">Arduino UNO</option><option value="nano" selected>Arduino Nano 33 BLE</option>
+            </select>
+          </label>
           <div class="pin-row">
             <label>Pin digital <select id="pir-pin" class="pin-select" data-default="6"></select></label>
           </div>
@@ -101,6 +132,11 @@
             </div>
             <label class="toggle"><input id="radar-enabled" type="checkbox" checked /><span>Activo</span></label>
           </div>
+          <label class="sensor-board-label" for="radar-board">Placa del sensor
+            <select id="radar-board" class="sensor-board-select" data-sensor="radar">
+              <option value="uno">Arduino UNO</option><option value="nano" selected>Arduino Nano 33 BLE</option>
+            </select>
+          </label>
           <div class="pin-row">
             <label>Pin digital <select id="radar-pin" class="pin-select" data-default="7"></select></label>
           </div>
@@ -123,11 +159,16 @@
             </div>
             <label class="toggle"><input id="lux-enabled" type="checkbox" checked /><span>Activo</span></label>
           </div>
+          <label class="sensor-board-label" for="lux-board">Placa del sensor
+            <select id="lux-board" class="sensor-board-select" data-sensor="lux">
+              <option value="uno">Arduino UNO</option><option value="nano">Arduino Nano 33 BLE</option>
+            </select>
+          </label>
           <div class="fixed-pins">
             <span>SDA: <strong>A4</strong></span>
             <span>SCL: <strong>A5</strong></span>
           </div>
-          <p class="hint">Pines fijos por el bus I2C del Arduino Uno.</p>
+          <p id="lux-board-hint" class="hint">Pines fijos por el bus I2C del Arduino UNO.</p>
           <p class="reading"><span>Iluminacion</span><strong id="lux-value">Esperando</strong></p>
           <div class="sensor-chart">
             <div class="chart-heading"><span>Iluminancia · lux</span><strong id="lux-stats">Sin datos</strong></div>
@@ -147,6 +188,11 @@
             </div>
             <label class="toggle"><input id="sound-enabled" type="checkbox" checked /><span>Activo</span></label>
           </div>
+          <label class="sensor-board-label" for="sound-board">Placa del sensor
+            <select id="sound-board" class="sensor-board-select" data-sensor="sound">
+              <option value="uno">Arduino UNO</option><option value="nano">Arduino Nano 33 BLE</option>
+            </select>
+          </label>
           <div class="pin-row">
             <label>Pin digital <select id="sound-pin" class="pin-select" data-default="8"></select></label>
           </div>
