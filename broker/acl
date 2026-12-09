@@ -10,6 +10,7 @@ topic write @ROOT@/actuador/led/estado
 
 user backend
 topic read @ROOT@/#
+topic write @ROOT@/nodo/+/acuse
 topic write @ROOT@/actuador/led/cmd
 topic write @ROOT@/cluster/lider
 topic write @ROOT@/cluster/modelo
@@ -22,6 +23,7 @@ user bridge-pi
 topic read @ROOT@/#
 topic write @ROOT@/nodo/uno/telemetria
 topic write @ROOT@/nodo/uno/estado
+topic write @ROOT@/nodo/nano/acuse
 topic write @ROOT@/cluster/lider
 topic write @ROOT@/cluster/modelo
 topic write @ROOT@/actuador/led/cmd

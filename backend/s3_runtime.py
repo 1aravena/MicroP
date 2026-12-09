@@ -2,7 +2,7 @@
 import json
 import logging
 from pathlib import Path
-from queue import Full
+from queue import Empty, Full, Queue
 from threading import Event, RLock, Thread
 from time import monotonic, time
 
@@ -17,7 +17,7 @@ from puente.serial_mqtt import SerialBridge
 from .s3_cluster import Arbiter, BEAT_S, LEASE_S, Lease
 from .s3_store import Store
 from .s3_wire import (Command, Decision, FRESH_S, Heartbeat, LedState, NodeStatus,
-                      OFFLINE_S, Proposal, Sample, epoch, stamp)
+                      OFFLINE_S, Proposal, Sample, SampleAck, epoch, stamp)
 
 log = logging.getLogger(__name__)
 POLICY_PATH = Path(__file__).resolve().parents[1] / "agente/Agente_eqXX/politicas.json"
@@ -36,6 +36,10 @@ class Runtime:
         self.actuation_lock = RLock()
         self.decision_lock = RLock()
         self.model_lock = RLock()
+        self.replication_lock = RLock()
+        self.replica_received = Event()
+        self.awaiting_replica = None
+        self.replica_acks = Queue(maxsize=256)
         self.arbiter = Arbiter(settings.prefer_pc, clock) if settings.host == "pc" else None
         self.lease = None
         self.local_sample = None
@@ -73,7 +77,7 @@ class Runtime:
         for client in self.clients:
             client.start()
         self.bridge.start()
-        for name, target in (("cola", self.flush), ("líder", self.cluster_loop),
+        for name, target in (("cola", self.flush), ("acuses", self.ack_loop), ("líder", self.cluster_loop),
                              ("nube", lambda: run_cloud(self)), ("reglas", self.rules_loop)):
             worker = Thread(target=target, name=name)
             worker.start()
@@ -103,10 +107,17 @@ class Runtime:
                     if (sample.nodo == parts[1] and epoch(sample.ts) <= self.wall() + 2 and
                             (sample.fuente == "real" or self.settings.simulate)):
                         self.store.put_sample(sample)
+                        if sample.nodo != self.settings.node:
+                            self.queue_replica_ack(sample)
                 if parts[2] == "estado":
                     status = NodeStatus.model_validate_json(payload)
                     if status.nodo == parts[1]:
                         self.store.set_state("/".join(parts), status.model_dump())
+                if parts[2] == "acuse" and parts[1] == self.settings.node:
+                    ack = SampleAck.model_validate_json(payload)
+                    with self.replication_lock:
+                        if ack == self.awaiting_replica:
+                            self.replica_received.set()
             elif parts == ["cluster", "lider"]:
                 heartbeat = Heartbeat.model_validate_json(payload)
                 if self.is_recent(heartbeat.ts, LEASE_S):
@@ -132,6 +143,21 @@ class Runtime:
                         self.store.set_state("manual_hasta", until)
         except (ValueError, ValidationError):
             log.warning("MQTT inválido en %s", topic)
+
+    def queue_replica_ack(self, sample):
+        try:
+            self.replica_acks.put_nowait(SampleAck(nodo=sample.nodo, sesion=sample.sesion, seq=sample.seq))
+        except Full:
+            # El equipo emisor conserva la fila hasta recibir su acuse; la repetirá.
+            log.warning("Cola de acuses MQTT llena")
+
+    def ack_loop(self):
+        while not self.stop.is_set():
+            try:
+                ack = self.replica_acks.get(timeout=0.1)
+            except Empty:
+                continue
+            self.publish(self.backend_mqtt, f"nodo/{ack.nodo}/acuse", ack, expiry=10)
 
     def receive_command(self, topic, payload):
         if topic != self.topic("actuador/led/cmd") or len(payload) > 8192:
@@ -182,10 +208,22 @@ class Runtime:
                 self.publish_status()
                 next_status = self.clock() + 2
             pending = self.store.pending()
-            if pending and self.node_mqtt.publish(pending["topic"], pending["payload"]):
-                self.store.uploaded(pending["cursor"])
+            if pending and self.flush_sample(pending):
                 continue
             self.stop.wait(0.1)
+
+    def flush_sample(self, pending):
+        if not self.node_mqtt.connected.is_set():
+            return False
+        sample = Sample.model_validate_json(pending["payload"])
+        with self.replication_lock:
+            self.awaiting_replica = SampleAck(nodo=sample.nodo, sesion=sample.sesion, seq=sample.seq)
+            self.replica_received.clear()
+        local_ack = self.node_mqtt.publish(pending["topic"], pending["payload"])
+        if local_ack and self.replica_received.wait(0.8):
+            self.store.uploaded(pending["cursor"])
+            return True
+        return False
 
     def publish_status(self):
         node = self.settings.node

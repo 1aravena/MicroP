@@ -65,6 +65,12 @@ class Sample(Wire):
         return self
 
 
+class SampleAck(Wire):
+    nodo: Node
+    sesion: Id
+    seq: Counter
+
+
 class NodeStatus(Wire):
     nodo: Node
     sesion: Id

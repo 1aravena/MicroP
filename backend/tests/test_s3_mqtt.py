@@ -99,6 +99,22 @@ def test_real_brokers_acl_bridge_recovery(tmp_path, monkeypatch):
         wait_for(lambda: len(pc.store.samples("uno")) == 9, seconds=18)
         assert [row["seq"] for row in pc.store.samples("uno")] == list(range(9))
         wait_for(lambda: pi.store.pending() is None)
+        stop("pc")
+        wait_for(lambda: not pc.backend_mqtt.connected.is_set())
+        reading(9)
+        assert pi.store.samples("uno")[-1]["seq"] == 9
+        assert pi.store.pending() is not None
+        launch("pc")
+        wait_for(lambda: pi.store.pending() is None, seconds=18)
+        assert pc.store.samples("uno")[-1]["seq"] == 9
+        pc.serial_sample("prueba-nano", Frame(seq=0, ms=0, lecturas={"pir": False, "radar": True},
+                                              led=False, seguro=True))
+        wait_for(lambda: pc.store.pending() is None)
+        assert pi.store.samples("nano")[-1]["lecturas"] == {"pir": False, "radar": True}
+    except AssertionError as error:
+        logs = "\n".join(f"{role}:\n" + "\n".join((tmp_path / f"{role}.log").read_text(
+            errors="replace").splitlines()[-35:]) for role in processes)
+        raise AssertionError(f"{error}\n{logs}") from error
     finally:
         pc.close()
         pi.close()
