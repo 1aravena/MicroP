@@ -146,10 +146,10 @@ function nearestRowIndex(rows, timeMs) {
 }
 
 export class SensorCharts {
-  constructor({ timeMode = "elapsed" } = {}) {
+  constructor({ timeMode = "elapsed", sensors = Object.keys(SENSOR_CONFIG) } = {}) {
     this.timeMode = timeMode;
     this.rows = [];
-    this.cards = Object.keys(SENSOR_CONFIG).map((sensor) => ({
+    this.cards = sensors.map((sensor) => ({
       sensor,
       canvas: document.querySelector(`#${sensor}-chart`),
       empty: document.querySelector(`#${sensor}-chart-empty`),

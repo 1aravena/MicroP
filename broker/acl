@@ -1,0 +1,28 @@
+user uno
+topic write @ROOT@/nodo/uno/telemetria
+topic write @ROOT@/nodo/uno/estado
+
+user nano
+topic write @ROOT@/nodo/nano/telemetria
+topic write @ROOT@/nodo/nano/estado
+topic read @ROOT@/actuador/led/cmd
+topic write @ROOT@/actuador/led/estado
+
+user backend
+topic read @ROOT@/#
+topic write @ROOT@/actuador/led/cmd
+topic write @ROOT@/cluster/lider
+topic write @ROOT@/cluster/modelo
+
+user agente
+topic write @ROOT@/actuador/led/cmd
+topic write @ROOT@/agente/decision
+
+user bridge-pi
+topic read @ROOT@/#
+topic write @ROOT@/nodo/uno/telemetria
+topic write @ROOT@/nodo/uno/estado
+topic write @ROOT@/cluster/lider
+topic write @ROOT@/cluster/modelo
+topic write @ROOT@/actuador/led/cmd
+topic write @ROOT@/agente/decision

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "permitidas": ["encender"],
+  "umbral_cm": 45.0,
+  "duracion_s": 4,
+  "intervalo_min_s": 60,
+  "max_acciones_hora": 6,
+  "max_alertas_hora": 6
+}

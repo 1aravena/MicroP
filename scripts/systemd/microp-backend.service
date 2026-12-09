@@ -1,0 +1,13 @@
+[Unit]
+Description=MicroP FastAPI y puente serie
+After=microp-broker.service
+Wants=microp-broker.service
+
+[Service]
+WorkingDirectory=%h/MicroP
+ExecStart=%h/MicroP/.venv/bin/python -m backend.solemne3 --host 0.0.0.0
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

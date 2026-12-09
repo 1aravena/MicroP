@@ -1,0 +1,11 @@
+[Unit]
+Description=MicroP Mosquitto (Raspberry Pi)
+
+[Service]
+WorkingDirectory=%h/MicroP/broker/local
+ExecStart=/usr/sbin/mosquitto -c mosquitto.conf
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

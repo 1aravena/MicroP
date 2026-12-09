@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MicroP · Panel de acceso</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/frontend/panel.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="page-header">
+      <div><h1>Monitor de aproximación</h1><p id="equipo" class="hint">Conectando al panel local…</p></div>
+      <p id="lider" class="status-chip">Sin líder confirmado</p>
+    </header>
+    <p id="avisos" class="alertas" role="status">Esperando conexión al backend</p>
+    <div class="metricas">
+      <article class="control-panel">
+        <h2>Arduino Uno</h2>
+        <div id="distancia" class="valor">—</div>
+        <p id="uno-vigencia">Sin muestra</p>
+        <p id="sonido">Sonido digital · —</p>
+      </article>
+      <article class="control-panel">
+        <h2>Arduino Nano</h2>
+        <div id="led" class="valor">—</div>
+        <p id="nano-vigencia">Sin muestra</p>
+        <p id="movimiento">PIR · — / Radar · —</p>
+      </article>
+      <article class="control-panel">
+        <h2>Distancia prevista</h2>
+        <div id="pronostico" class="valor">—</div>
+        <p id="pronostico-fecha">Pronóstico no disponible</p>
+      </article>
+    </div>
+
+    <section class="control-panel">
+      <h2>Histórico de distancia</h2>
+      <p id="hc-stats" class="hint">—</p>
+      <div class="chart-wrap">
+        <canvas id="hc-chart" class="chart-canvas" width="800" height="230" tabindex="0"
+                aria-label="Histórico de distancia en centímetros"></canvas>
+        <p id="hc-chart-empty" class="chart-empty">Sin datos</p>
+      </div>
+      <p id="hc-chart-detail" class="hint"></p>
+    </section>
+
+    <div class="operacion">
+      <section class="control-panel">
+        <h2>Última decisión del agente</h2>
+        <p id="decision">Sin decisiones registradas</p>
+        <p id="resultado" class="hint"></p>
+      </section>
+      <section class="control-panel">
+        <h2>Control manual del LED</h2>
+        <p id="prioridad" class="hint">Prioridad de 10 min sobre el agente.</p>
+        <form id="manual" class="control-manual">
+          <label>Token <input id="token" type="password" required autocomplete="off"></label>
+          <label>Duración (s) <input id="duracion" type="number" min="1" max="30" value="4" required></label>
+          <div class="button-row">
+            <button name="accion" value="encender">Encender</button>
+            <button name="accion" value="apagar" class="secondary">Apagar</button>
+          </div>
+          <p id="manual-status" role="status"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/frontend/panel.js"></script>
+</body>
+</html>
