@@ -28,7 +28,7 @@ Los Arduino se comunican por serial con sus anfitriones. El bridge lo inicia la 
 
 ### 5. QoS y cortes
 
-Telemetría y órdenes usan QoS 1. El puente confirma el reenvío de una lectura en SQLite tras el PUBACK. La clave nodo, sesión y secuencia deduplica las repeticiones. El bridge y los brokers tienen persistencia. Las órdenes nunca son retenidas; tienen vencimiento MQTT y caducidad de aplicación. El árbitro del PC verifica el mandato y la reserva, y el Nano verifica el plazo en millis(). El cambio de líder no revive órdenes antiguas.
+Telemetría y órdenes usan QoS 1. El puente confirma el reenvío de una lectura en SQLite tras el PUBACK. La clave nodo, sesión y secuencia deduplica las repeticiones. El bridge y los brokers tienen persistencia. Las órdenes viajan sin retención y su vencimiento se valida aunque crucen un enlace MQTT 3.1.1. El árbitro del PC verifica el mandato y la reserva, y el Nano verifica el plazo en millis(). El cambio de líder no revive órdenes antiguas.
 
 ### 6. Discrepancia entre lecturas
 

@@ -16,7 +16,7 @@ Todos los tópicos usan QoS 1. Sustituir `eqC` por `TEAM`. Los permisos y el bri
 | --- | --- | --- |
 | `nodo/{uno,nano}/telemetria` | Puente del nodo | No |
 | `nodo/{uno,nano}/estado` | Puente del nodo y Last Will | Sí |
-| `cluster/lider` | Backend líder cada 5 s | Sí, con caducidad de 15 s |
+| `cluster/lider` | Backend líder cada 5 s | Sí, el backend descarta latidos de más de 15 s |
 | `actuador/led/cmd` | Backend para manual, agente líder para automática | No |
 | `actuador/led/estado` | Puente Nano | Último estado sí, acuses no |
 | `agente/decision` | Agente vía líder | No |
