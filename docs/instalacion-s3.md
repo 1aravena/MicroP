@@ -33,6 +33,8 @@ En otra terminal, desde la raíz del repositorio:
 
 Si el servicio estándar de Mosquitto ya ocupa ese puerto, detenerlo antes de lanzar esta configuración o usar un puerto definido por el equipo. Arrancar Mosquitto con directorio de trabajo `broker/local` para que encuentre `acl`, `passwd` y la persistencia. Usar una sola instancia del backend por equipo y base.
 
+Si la distribución confina Mosquitto y el broker indica que no puede abrir el archivo del repositorio, usar el directorio de configuración permitido por el paquete. En el paquete Debian/Ubuntu, instalar una copia privada de `mosquitto.conf`, `acl` y `passwd` bajo `/etc/mosquitto/`, usar rutas absolutas para `acl_file` y `password_file`, y usar `/var/lib/mosquitto/` para `persistence_location`. Mantener el archivo de contraseñas accesible solo para la cuenta que ejecuta el broker.
+
 ## PC Windows
 
 En `.env` usar `MICRO_HOST=pc` y el `SERIAL_PORT` correspondiente, por ejemplo `COM5`. Identificarlo con el Administrador de dispositivos o `python -m serial.tools.list_ports`. Instalar Mosquitto x64 desde Eclipse. Si los binarios no están en PATH, usar su ruta completa.

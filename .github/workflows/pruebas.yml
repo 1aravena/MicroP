@@ -5,17 +5,19 @@ permissions:
 jobs:
   software:
     runs-on: ubuntu-latest
+    container: python:3.12-bookworm
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: python -m pip install -r requirements-s3.txt -r requirements-dev.txt -r requirements-ml.txt
-      - run: sudo apt-get update && sudo apt-get install -y mosquitto mosquitto-clients
-      - run: python -m pytest -q backend/tests
+      - name: Preparar integración con Mosquitto
+        run: |
+          apt-get update
+          apt-get install -y mosquitto mosquitto-clients
+          useradd --create-home microp-test
+      - run: runuser -u microp-test -- python -m pytest -q -o cache_dir=/tmp/microp-pytest-cache backend/tests
       - run: npm test
   firmware:
     runs-on: ubuntu-latest
