@@ -5,7 +5,7 @@ permissions:
 jobs:
   software:
     runs-on: ubuntu-latest
-    container: python:3.12-bookworm
+    container: python:3.12-trixie
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

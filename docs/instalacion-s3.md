@@ -2,7 +2,7 @@
 
 ## Preparación
 
-- Python 3.12 recomendado en PC y Raspberry, Mosquitto 2.x y Arduino CLI o IDE. Instalar dependencias antes de probar sin internet. Si la Pi aún no tiene salida, descargar ruedas para su arquitectura desde un equipo con acceso y transferirlas por USB.
+- Python 3.12 recomendado en PC y Raspberry, Mosquitto 2.0.21 o posterior y Arduino CLI o IDE. El workflow de Linux usa Debian Trixie, la misma base recomendada para USB Gadget en la Pi. Instalar dependencias antes de probar sin internet. Si la Pi aún no tiene salida, descargar ruedas para su arquitectura desde un equipo con acceso y transferirlas por USB.
 - Compilar y cargar `firmware/uno/uno.ino` para `arduino:avr:uno` y `firmware/nano/nano.ino` para `arduino:mbed_nano:nano33ble`. Usar los pines de [la ficha](ficha.md) y la adaptación de nivel del montaje. Para flashear Uno aislar temporalmente los periféricos del UART D0/D1 según el montaje. Identificar el puerto del Nano después de cargar el sketch.
 - Mantener sincronizados los relojes UTC antes de cortar internet. Una diferencia de más de 2 s invalida comparaciones de frescura. Respaldar los datos SQLite antes de sustituir un equipo.
 - Copiar `.env.example` a `.env` en cada máquina. El repositorio ignora `.env`, `broker/local/` y `data/`.

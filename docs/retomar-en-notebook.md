@@ -14,7 +14,7 @@ Si ya tienes un checkout limpio, usa `git fetch origin` y `git switch --track or
 
 ## 2. Levantar la maqueta
 
-1. Instala Python 3.12, Mosquitto 2.x y Arduino CLI o Arduino IDE. Copia `.env.example` a `.env` en ambos equipos y sigue la [instalación para Windows y Raspberry](instalacion-s3.md). `.env` es local a cada equipo y se queda fuera de Git.
+1. Instala Python 3.12, Mosquitto 2.0.21 o posterior y Arduino CLI o Arduino IDE. Copia `.env.example` a `.env` en ambos equipos y sigue la [instalación para Windows y Raspberry](instalacion-s3.md). `.env` es local a cada equipo y se queda fuera de Git.
 2. Compila y carga los sketches de `firmware/`. En el notebook ejecuta `.venv\Scripts\python.exe -m serial.tools.list_ports` con el Nano conectado y configura ese COM en `SERIAL_PORT`. En Raspberry usa el UART GPIO con la adaptación de niveles de la [ficha](ficha.md).
 3. Conecta el puerto USB de datos de la Pi al notebook. Comprueba las IP de Ethernet USB y sincroniza ambos relojes antes de cortar internet. Actualiza `PC_URL` y `PI_URL` si cambian las direcciones de ejemplo.
 4. Arranca Mosquitto y FastAPI en ambos hosts. Abre el [panel del PC](http://127.0.0.1:8001/) y abre el de la Pi usando su IP en el puerto 8001. Comprueba `/api/salud`, una lectura actual de cada placa, el LED desde la orden manual y el líder inicial. Si la Pi carece de salida por ICS, documenta el resultado y habilita `PREFER_PC=1` para la prueba de nube.
