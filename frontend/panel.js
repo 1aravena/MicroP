@@ -38,7 +38,8 @@ function dashboard(data) {
   const u = uno.muestra?.lecturas;
   const n = nano.muestra?.lecturas;
   write("equipo", `${data.equipo} · Servidor ${data.servidor.toUpperCase()} · Modo ${data.modo}`);
-  write("lider", data.lider ? `Líder ${data.lider.toUpperCase()}` : "Sin líder confirmado");
+  const leader = data.lider ? `Líder ${data.lider.toUpperCase()}` : "Sin líder confirmado";
+  write("lider", data.liderazgo_local ? `${leader} (local)` : leader);
   const warnings = data.simulado ? ["Datos simulados", ...data.degradado] : data.degradado;
   get("avisos").dataset.degradado = String(warnings.length > 0);
   write("avisos", warnings.length ? warnings.join(" · ") : "Operación local disponible");

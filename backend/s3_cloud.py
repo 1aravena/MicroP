@@ -80,7 +80,8 @@ def sync_drive(runtime, client, term):
     if latest:
         proposal = latest[0][1]["propuesta"]
         key = proposal["id"]
-        if (runtime.term() == term and epoch(proposal["expira"]) > runtime.wall() + 1
+        if (latest[0][1]["estado"] == "autorizada" and runtime.term() == term
+                and epoch(proposal["expira"]) > runtime.wall() + 1
                 and not runtime.store.event_by_id("drive-propuesta", key)):
             try:
                 client.request("decision", decision=proposal)

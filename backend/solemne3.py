@@ -1,10 +1,11 @@
 """API y panel LAN. Entrada: python -m backend.solemne3."""
 import argparse
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import ExitStack, asynccontextmanager
 from hmac import compare_digest
 import json
 from pathlib import Path
+import socket
 from typing import Annotated
 
 from dotenv import load_dotenv
@@ -155,11 +156,21 @@ def create_app(settings=None, runtime_factory=Runtime, start_workers=True):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--host", action="append", help="Dirección de escucha. Se puede repetir")
     parser.add_argument("--port", type=int, default=8001)
     args = parser.parse_args()
     load_dotenv()
-    uvicorn.run(create_app(), host=args.host, port=args.port, workers=1)
+    hosts = args.host or ["127.0.0.1"]
+    config = uvicorn.Config(create_app(), host=hosts[0], port=args.port, timeout_graceful_shutdown=5)
+    server = uvicorn.Server(config)
+    if len(hosts) == 1:
+        server.run()
+        return
+    with ExitStack() as stack:
+        listeners = [stack.enter_context(socket.create_server(
+            (host, args.port), family=socket.AF_INET6 if ":" in host else socket.AF_INET
+        )) for host in hosts]
+        server.run(sockets=listeners)
 
 
 if __name__ == "__main__":

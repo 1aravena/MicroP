@@ -27,6 +27,10 @@ class Rejected(ValueError):
     pass
 
 
+class PeerUnavailable(Rejected):
+    pass
+
+
 class Runtime:
     def __init__(self, settings, wall=time, clock=monotonic, mqtt=Mqtt):
         self.settings = settings
@@ -42,6 +46,7 @@ class Runtime:
         self.replica_acks = Queue(maxsize=256)
         self.arbiter = Arbiter(settings.prefer_pc, clock) if settings.host == "pc" else None
         self.lease = None
+        self.last_pc_contact = clock()
         self.local_sample = None
         self.led = None
         self.policy = Policy.model_validate_json(POLICY_PATH.read_bytes())
@@ -120,7 +125,11 @@ class Runtime:
                             self.replica_received.set()
             elif parts == ["cluster", "lider"]:
                 heartbeat = Heartbeat.model_validate_json(payload)
-                if self.is_recent(heartbeat.ts, LEASE_S):
+                if self.is_recent(heartbeat.ts, LEASE_S - 1):
+                    if heartbeat.maquina == "pc" and not self.arbiter:
+                        # A retained heartbeat counts from its send time, even on reconnect.
+                        seen = self.clock() - max(0, self.wall() - epoch(heartbeat.ts))
+                        self.last_pc_contact = max(self.last_pc_contact, seen)
                     self.store.set_state("lider", heartbeat.model_dump())
             elif parts == ["cluster", "modelo"]:
                 self.accept_model(json.loads(payload))
@@ -248,13 +257,16 @@ class Runtime:
         try:
             response = self.peer.post(self.settings.pc_url + path, json=payload,
                                       headers={"Authorization": "Bearer " + self.settings.cluster_key})
-            if response.is_success:
-                return response.json()
-            raise Rejected(response.json().get("detail", "El árbitro rechazó la solicitud"))
-        except (httpx.HTTPError, ValueError) as error:
-            if isinstance(error, Rejected):
-                raise
-            raise Rejected("Árbitro PC no disponible") from error
+        except httpx.RequestError as error:
+            raise PeerUnavailable("Árbitro PC no disponible") from error
+        try:
+            data = response.json()
+        except ValueError as error:
+            raise Rejected("Respuesta inválida del árbitro") from error
+        if response.is_success:
+            return data
+        detail = data.get("detail") if isinstance(data, dict) else None
+        raise Rejected(detail if isinstance(detail, str) else "El árbitro rechazó la solicitud")
 
     def cluster_loop(self):
         while not self.stop.is_set():
@@ -276,9 +288,16 @@ class Runtime:
         else:
             try:
                 data = self.request_pc("/interno/concesion", {})
-                self.lease = Lease("pi", data["mandato"], start + LEASE_S - 1) if data else None
+                mandate = data.get("mandato") if isinstance(data, dict) else None
+                self.lease = Lease("pi", mandate, start + LEASE_S - 1) if isinstance(mandate, str) else None
+            except PeerUnavailable:
+                # An unreachable peer does not revoke a grant already in force.
+                pass
             except Rejected:
                 self.lease = None
+                self.last_pc_contact = max(self.last_pc_contact, start)
+            else:
+                self.last_pc_contact = max(self.last_pc_contact, start)
         term = self.term()
         if term:
             heartbeat = Heartbeat(maquina=self.settings.host, mandato=term, ts=stamp(self.wall()))
@@ -295,6 +314,13 @@ class Runtime:
         if self.arbiter and self.arbiter.active() != lease:
             return None
         return lease.term
+
+    def isolated_leader(self):
+        # Without a witness, a peer failure and a broken USB link look identical.
+        # The Pi can lead its local panel, while a PC grant still fences shared work.
+        return (not self.arbiter and bool(self.settings.cluster_key) and
+                self.backend_mqtt.subscribed.is_set() and not self.term() and
+                self.clock() - self.last_pc_contact >= LEASE_S)
 
     def nano_keepalive(self):
         return bool(self.arbiter and self.arbiter.active() and self.node_mqtt.connected.is_set())
@@ -342,9 +368,12 @@ class Runtime:
         leader = self.store.state("lider")
         active = self.arbiter.active() if self.arbiter else None
         leader_role = active.role if active else None
-        if not self.arbiter and leader and self.is_recent(leader["ts"], LEASE_S):
-            if leader["maquina"] == "pc" or self.term():
-                leader_role = leader["maquina"]
+        isolated = self.isolated_leader()
+        if not self.arbiter:
+            if self.term() or isolated:
+                leader_role = "pi"
+            elif leader and leader["maquina"] == "pc" and self.is_recent(leader["ts"], LEASE_S - 1):
+                leader_role = "pc"
         led = self.store.state("led")
         sample = nodes["nano"]["muestra"]
         if not (sample and led and sample["sesion"] == led["sesion"] and self.is_recent(led["ts"])):
@@ -355,7 +384,9 @@ class Runtime:
         reasons = [f"{key.upper()} sin dato vigente" for key, node in nodes.items() if not node["vigente"]]
         if not self.backend_mqtt.subscribed.is_set():
             reasons.append("Broker sin conexión")
-        if not leader_role:
+        if isolated:
+            reasons.append("PC sin contacto. Liderazgo local en Pi, sin control del LED ni sincronización")
+        elif not leader_role:
             reasons.append("Sin autoridad de control")
         if not self.model:
             reasons.append("Sin modelo válido")
@@ -368,6 +399,7 @@ class Runtime:
             reasons.append("Nube sin conexión. Reglas y caché local")
         return {
             "equipo": self.settings.team, "servidor": self.settings.host, "lider": leader_role,
+            "liderazgo_local": isolated,
             "nodos": nodes, "led": led, "prediccion": prediction, "ultima_decision": recent,
             "ultimo_resultado": result, "degradado": reasons, "politica": self.policy.model_dump(),
             "manual_hasta": self.store.state("manual_hasta"), "modo": "reglas",
@@ -403,11 +435,11 @@ class Runtime:
                 self.check_frequency(now)
             self.store.reserve_command(command, now, stamp(now + 600))
 
-    def check_frequency(self, now):
+    def check_frequency(self, now, event_type="frecuencia"):
         manual = self.store.state("manual_hasta")
         if manual and epoch(manual) > now:
             raise Rejected("Control manual prioritario")
-        events = self.store.events("frecuencia", since=now - 3600, limit=30)
+        events = self.store.events(event_type, since=now - 3600, limit=30)
         if len(events) >= min(self.policy.max_acciones_hora, self.policy.max_alertas_hora):
             raise Rejected("Límite horario de acciones o alertas")
         if events and now - events[0][0] < self.policy.intervalo_min_s:
@@ -514,9 +546,21 @@ class Runtime:
         except httpx.HTTPError as error:
             raise Rejected("Raspberry no disponible") from error
 
+    def remember_isolated_proposal(self, proposal):
+        with self.decision_lock:
+            if not self.isolated_leader() or self.store.event_by_id("decision", proposal.id):
+                return
+            now = self.wall()
+            self.check_frequency(now, "aviso-local")
+            decision = Decision(propuesta=proposal, estado="rechazada", ts=stamp(now),
+                                motivo="PC sin contacto. La orden al LED requiere un mandato")
+            self.store.event("decision", proposal.id, now, decision.model_dump())
+            self.store.event("aviso-local", proposal.id, now, {"id": proposal.id})
+
     def rules_loop(self):
         while not self.stop.wait(1):
-            if not self.term() or self.settings.simulate:
+            isolated = self.isolated_leader()
+            if self.settings.simulate or not (self.term() or isolated):
                 continue
             try:
                 if self.arbiter:
@@ -527,7 +571,9 @@ class Runtime:
                     if pause and epoch(pause) > self.wall():
                         continue
                 proposal = decide(self.settings.team, self.prediction(), self.policy, self.wall())
-                if proposal:
+                if proposal and isolated:
+                    self.remember_isolated_proposal(proposal)
+                elif proposal:
                     self.apply_proposal(proposal)
             except Rejected:
                 self.store.set_state("pausa-agente", stamp(self.wall() + 4))

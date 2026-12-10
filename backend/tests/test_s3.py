@@ -2,6 +2,7 @@ from dataclasses import replace
 from threading import Event
 
 from fastapi.testclient import TestClient
+import httpx
 import pytest
 
 from agente.reglas import decide
@@ -9,7 +10,7 @@ from backend.s3_cluster import Arbiter
 from backend.s3_cloud import build_reports, sync_drive
 from backend.s3_config import Settings
 from backend.s3_runtime import Rejected, Runtime
-from backend.s3_wire import Command, Manual, NodeStatus, Sample, stamp
+from backend.s3_wire import Command, Heartbeat, Manual, NodeStatus, Sample, stamp
 from backend.solemne3 import create_app
 from modelo.pronostico import examples, fit, verify
 from modelo.simular import rows
@@ -173,6 +174,75 @@ def test_two_backends_transfer_authority_over_http(system, tmp_path, monkeypatch
         assert pi.term() and pi.term() != original and not pc.term()
 
 
+def test_pi_leads_locally_after_pc_loss_and_gives_way_on_return(system, tmp_path):
+    pc_client, pc, clock = system
+    config = replace(pc.settings, host="pi", db=tmp_path / "pi.sqlite")
+    factory = lambda settings: Runtime(settings, wall=clock, clock=clock, mqtt=FakeMqtt)
+    app = create_app(config, factory, start_workers=False)
+    with TestClient(app) as pi_client:
+        pi = app.state.runtime
+        def contact_pc(request):
+            reply = pc_client.post(request.url.path, content=request.content, headers=dict(request.headers))
+            return httpx.Response(reply.status_code, content=reply.content)
+
+        transport = httpx.MockTransport(contact_pc)
+        pi.peer.close()
+        pi.peer = httpx.Client(transport=transport)
+        pi.tick_cluster()
+        assert not pi.term()
+        heartbeat = Heartbeat(maquina="pc", mandato=pc.term(), ts=stamp(clock()))
+
+        def no_link(request):
+            raise httpx.ConnectError("USB desconectado", request=request)
+
+        pi.peer.close()
+        pi.peer = httpx.Client(transport=httpx.MockTransport(no_link))
+        messages_before_cut = list(pi.backend_mqtt.messages)
+        clock.step(12)
+        pi.tick_cluster()
+        pi.receive(pi.topic("cluster/lider"), heartbeat.model_dump_json().encode())
+        assert not pi_client.get("/api/estado").json()["liderazgo_local"]
+        clock.step(3)
+        pi.tick_cluster()
+        feed(pi, "uno", clock)
+        state = pi_client.get("/api/estado").json()
+        assert state["lider"] == "pi" and state["liderazgo_local"]
+        assert state["nodos"]["uno"]["vigente"] and state["led"] is None
+        assert pi_client.get("/").status_code == 200
+        prediction = {"actual_cm": 57, "previsto_cm": 23, "observado": stamp(clock()),
+                      "objetivo": stamp(clock() + 20), "horizonte_s": 20, "modelo": "v1", "fuente": "real"}
+        proposal = decide("eqC", prediction, pi.policy, clock())
+        pi.remember_isolated_proposal(proposal)
+        pi.remember_isolated_proposal(proposal)
+        recorded, = pi_client.get("/api/decisiones").json()
+        assert recorded["estado"] == "rechazada" and recorded["propuesta"]["id"] == proposal.id
+        assert not pi.store.event_by_id("reserva", proposal.id)
+        assert not pi.term() and pi.backend_mqtt.messages == messages_before_cut
+        manual = {"id": "aislado", "accion": "encender", "duracion_s": 4, "confirmar": True}
+        token = {"Authorization": "Bearer operador"}
+        assert pi_client.post("/api/actuador/led", json=manual, headers=token).status_code == 409
+
+        # The PC may have been on the whole time. Only its grant controls the Nano.
+        pc.tick_cluster()
+        assert pc.term()
+        pi.peer.close()
+        pi.peer = httpx.Client(transport=transport)
+        pi.tick_cluster()
+        assert not pi.isolated_leader()
+        pc.tick_cluster()
+        pi.tick_cluster()
+        assert pi.term() and not pc.term()
+        state = pi_client.get("/api/estado").json()
+        assert state["lider"] == "pi" and not state["liderazgo_local"]
+
+        class Drive:
+            def request(self, operation, **payload):
+                assert operation == "read", "Una propuesta rechazada no se republica"
+                return {"politica": pi.policy.model_dump(), "decision": None}
+
+        sync_drive(pi, Drive(), pi.term())
+
+
 def test_old_and_duplicate_order_are_discarded(system):
     _, runtime, clock = system
     feed(runtime, "nano", clock)
@@ -246,22 +316,32 @@ def test_rules_match_when_llm_is_unavailable(system):
     prediction = {"actual_cm": 57, "previsto_cm": 23, "observado": stamp(clock()),
                   "objetivo": stamp(clock() + 20), "horizonte_s": 20, "modelo": "v1", "fuente": "real"}
 
-    def unavailable(_reason):
-        raise ConnectionError("fuera de línea")
+    attempts = []
+
+    def invalid_key(reason):
+        attempts.append(reason)
+        raise PermissionError("Credencial del LLM rechazada")
 
     local = decide("eqC", prediction, runtime.policy, clock())
-    assert local == decide("eqC", prediction, runtime.policy, clock(), llm=unavailable)
+    assert local == decide("eqC", prediction, runtime.policy, clock(), llm=invalid_key)
+    assert attempts == [local.motivo]
     assert local.accion == "encender"
     assert decide("eqC", prediction, runtime.policy, clock() + 21) is None
 
 
-def test_actuation_and_drive_report_recover_after_internet_cut(system, monkeypatch):
+def test_actuation_and_drive_report_recover_after_internet_cut(system):
     _, runtime, clock = system
-    feed(runtime, "uno", clock)
+    training = [row | {"fuente": "real"} for row in rows()]
+    runtime.accept_model(fit(training, runtime.settings.horizon, "real", now=clock()))
+    for elapsed, seq, distance in ((2, 0, 90), (0, 1, 57)):
+        sample = Sample(nodo="uno", sesion="s1", seq=seq, ts=stamp(clock() - elapsed),
+                        fuente="real", lecturas={"distancia_cm": distance, "sonido_digital": False})
+        runtime.receive(runtime.topic("nodo/uno/telemetria"), sample.model_dump_json().encode())
+    status = NodeStatus(nodo="uno", sesion="s1", en_linea=True, ts=sample.ts)
+    runtime.receive(runtime.topic("nodo/uno/estado"), status.model_dump_json().encode())
     feed(runtime, "nano", clock)
-    prediction = {"actual_cm": 57, "previsto_cm": 23, "observado": stamp(clock()),
-                  "objetivo": stamp(clock() + 20), "horizonte_s": 20, "modelo": "v1", "fuente": "real"}
-    monkeypatch.setattr(runtime, "prediction", lambda: prediction)
+    prediction = runtime.prediction()
+    assert prediction["actual_cm"] == 57 and prediction["previsto_cm"] < runtime.policy.umbral_cm
     proposal = decide("eqC", prediction, runtime.policy, clock())
     assert runtime.apply_proposal(proposal)["estado"] == "autorizada"
     command = Command.model_validate(runtime.store.event_by_id("reserva", proposal.id))
@@ -279,13 +359,13 @@ def test_actuation_and_drive_report_recover_after_internet_cut(system, monkeypat
     runtime.bridge.frame(f'{{"orden":"{proposal.id}","ok":true}}'.encode(), None)
     assert runtime.store.event_by_id("resultado", proposal.id)["resultado"] == "aplicada"
     clock.step(20)
-    runtime.store.put_sample(packet("uno", clock(), seq=1))
+    runtime.store.put_sample(packet("uno", clock(), seq=2))
     clock.step(5)
     runtime.tick_cluster()
     build_reports(runtime)
     assert len(runtime.store.reports()) == 1
     key, report = runtime.store.reports()[0]
-    assert report["acierto"] and report["error_cm"] == 7
+    assert report["acierto"] and report["error_cm"] == abs(30 - proposal.previsto_cm)
 
     class Drive:
         online = False
