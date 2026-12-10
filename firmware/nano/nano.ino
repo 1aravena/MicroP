@@ -4,9 +4,9 @@
 #include <string.h>
 
 constexpr uint8_t PIR = 6, RADAR = 7;
-constexpr uint32_t PERIOD_MS = 250, WATCHDOG_MS = 60000, TTL_MAX_MS = 15000;
-uint32_t lastSample, lastValid, offAt, sequence, lastOrder;
-bool led = false, safe = true, discard = false;
+constexpr uint32_t PERIOD_MS = 250, TTL_MAX_MS = 15000;
+uint32_t lastSample, offAt, sequence, lastOrder;
+bool led = false, discard = false;
 char line[120];
 constexpr uint8_t RECENT_IDS = 32;
 char recentIds[RECENT_IDS][49];
@@ -56,17 +56,8 @@ void ack(const char* id, bool accepted) {
 void receive(uint32_t now) {
   char* tail;
   const char* kind = strtok_r(line, " ", &tail);
-  if (!kind) return;
+  if (!kind || strcmp(kind, "C")) return;
   uint32_t deadline, ticket, duration, action;
-  if (!strcmp(kind, "H")) {
-    if (number(strtok_r(nullptr, " ", &tail), deadline) && fresh(deadline, now) &&
-        !strtok_r(nullptr, " ", &tail)) {
-      safe = false;
-      lastValid = now;
-    }
-    return;
-  }
-  if (strcmp(kind, "C")) return;
   const char* id = strtok_r(nullptr, " ", &tail);
   if (!validId(id)) return;
   const bool valid =
@@ -80,9 +71,7 @@ void receive(uint32_t now) {
     lastOrder = ticket;
     strcpy(recentIds[nextId], id);
     nextId = (nextId + 1) % RECENT_IDS;
-    lastValid = now;
     offAt = now + duration;
-    safe = false;
     setLed(action == 1);
   }
   ack(id, valid);
@@ -98,10 +87,6 @@ void setup() {
 
 void loop() {
   const uint32_t now = millis();
-  if (now - lastValid >= WATCHDOG_MS) {
-    safe = true;
-    setLed(false);
-  }
   if (led && int32_t(now - offAt) >= 0) setLed(false);
   for (uint8_t i = 0; i < 48 && Serial.available(); ++i) {
     const char ch = char(Serial.read());
@@ -129,8 +114,6 @@ void loop() {
     Serial.print(digitalRead(RADAR) ? "true" : "false");
     Serial.print("},\"led\":");
     Serial.print(led ? "true" : "false");
-    Serial.print(",\"seguro\":");
-    Serial.print(safe ? "true" : "false");
-    Serial.println("}");
+    Serial.println(",\"seguro\":false}");
   }
 }

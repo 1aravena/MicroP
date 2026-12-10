@@ -12,7 +12,7 @@ from backend.s3_config import Settings
 from backend.s3_runtime import Rejected, Runtime
 from backend.s3_wire import Command, Heartbeat, Manual, NodeStatus, Sample, stamp
 from backend.solemne3 import create_app
-from modelo.pronostico import examples, fit, verify
+from modelo.pronostico import examples, fit, forecast, verify
 from modelo.simular import rows
 from puente.serial_mqtt import Frame
 
@@ -310,6 +310,21 @@ def test_persistence_wins_tie():
     assert artifact["modelo"]["metricas"]["mae_persistencia_cm"] == 0
     with pytest.raises(ValueError, match="persistencia"):
         verify(artifact, 20, "simulada")
+
+
+def test_model_filters_background_echo_in_training_and_forecast():
+    start = 1780000000
+    data = []
+    for row in rows(seconds=100, start=start):
+        distance = 85 if row["seq"] % 29 == 0 else 40
+        data.append(row | {"lecturas": {"distancia_cm": distance, "sonido_digital": False}})
+    artifact = fit(data, 20, "simulada", filtrar_ecos=True)
+    model = verify(artifact, 20, "simulada")
+    assert model["schema"] == 2
+    at = start + 290 / 5
+    prediction = forecast(data[:291], model, at)
+    assert prediction["actual_cm"] == 85
+    assert prediction["previsto_cm"] == pytest.approx(40)
 
 
 def test_rules_match_when_llm_is_unavailable(system):

@@ -48,15 +48,15 @@ void checkAck(const std::string& id, bool expected) {
 
 int main() {
   setup();
-  assert(testLed == LOW && safe);
+  assert(testLed == LOW);
   testClock = 1000;
   send("C expired 1 1000 1000 1");
   checkAck("expired", false);
-  assert(testLed == LOW && safe);
+  assert(testLed == LOW);
 
   send("C first 1 6000 1000 1");
   checkAck("first", true);
-  assert(testLed == HIGH && !safe);
+  assert(testLed == HIGH);
   send("C off 2 6000 1000 0");
   checkAck("off", true);
   assert(testLed == LOW);
@@ -75,18 +75,17 @@ int main() {
   loop();
   assert(testLed == LOW);
 
-  testClock = 50000;
-  send("H 51000");
-  assert(!safe);
-  testClock = 109999;
-  loop();
-  assert(!safe);
   testClock = 110000;
+  Serial.output.str("");
   loop();
-  assert(testLed == LOW && safe);
+  assert(testLed == LOW);
+  assert(Serial.output.str().find("\"seguro\":false") != std::string::npos);
+  send("C resume 4 111000 1000 1");
+  checkAck("resume", true);
+  assert(testLed == HIGH);
 
   testClock = UINT32_MAX - 100;
-  send("C wrap 4 1950 1000 1");
+  send("C wrap 5 1950 1000 1");
   checkAck("wrap", true);
   testClock = 899;
   loop();

@@ -28,5 +28,5 @@ jobs:
       - run: arduino-cli core install arduino:avr@1.8.8 arduino:mbed_nano@4.6.0
       - run: arduino-cli compile --fqbn arduino:avr:uno firmware/uno
       - run: arduino-cli compile --fqbn arduino:mbed_nano:nano33ble firmware/nano
-      - name: Caducidad, duplicados y modo seguro del Nano en software
+      - name: Caducidad, duplicados y duración del LED en software
         run: g++ -std=c++17 -Wall -Wextra -Werror firmware/tests/nano_test.cpp -o /tmp/microp-nano-test && /tmp/microp-nano-test

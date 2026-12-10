@@ -41,6 +41,8 @@ Si la distribución confina Mosquitto y el broker indica que no puede abrir el a
 
 ## PC Windows
 
+Para trasladar la demo, instala el backend de `main` en el otro PC y carga `firmware/nano/nano.ino` en el Nano si aún tiene el firmware anterior. Configura el `.env` y las credenciales del broker por un canal privado. Antes de ensayar, comprueba que el panel muestre al PC como líder, al Uno y al Nano vigentes y una predicción con el modelo publicado.
+
 En `.env` usar `MICRO_HOST=pc` y el `SERIAL_PORT` correspondiente, por ejemplo `COM5`. Identificarlo con el Administrador de dispositivos o `python -m serial.tools.list_ports`. Instalar Mosquitto x64 desde Eclipse. Si los binarios no están en PATH, usar su ruta completa.
 
 ```powershell

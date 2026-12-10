@@ -6,6 +6,10 @@ on:
         description: Archivo JSONL bajo lecturas/ en Hugging Face. Vacío usa el conjunto completo.
         required: false
         type: string
+      filtrar_ecos:
+        description: Aplicar el ajuste para ecos de fondo del Uno.
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -19,13 +23,19 @@ jobs:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
       HORIZON_S: ${{ vars.HORIZON_S || '20' }}
       CAPTURA: ${{ inputs.captura }}
+      FILTRAR_ECOS: ${{ inputs.filtrar_ecos }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-s3.txt
-      - run: python -m modelo.entrenar --publicar --captura "$CAPTURA"
+      - run: |
+          args=(--publicar --captura "$CAPTURA")
+          if [[ "$FILTRAR_ECOS" == true ]]; then
+            args+=(--filtrar-ecos)
+          fi
+          python -m modelo.entrenar "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
