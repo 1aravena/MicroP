@@ -50,7 +50,7 @@ Los dos paneles mostraron secuencias crecientes por SSE. Al detener el puente de
 
 ### 2 · Pérdida y retorno del líder
 
-En la maqueta, el PC asumió en 17,66 s al suspender el backend de la Pi. Al detener el backend del PC, la Pi mostró liderazgo local en 14,44 s y el Uno avanzó 73 secuencias. El panel del anfitrión que quedó activo respondió en ambos ensayos. El mandato del PC sigue siendo necesario para el LED y la nube. Falta repetir el ensayo con apagado completo y confirmar el alcance de la Pi aislada con el docente.
+En un reinicio del sistema de la Pi, el PC asumió en 15,59 s y su API respondió durante el ensayo. La API de la Pi regresó en 58,13 s. Ambos paneles recuperaron los dos nodos en 117,70 s, incluida la cola. En otro ensayo se detuvo el backend del PC y la Pi mostró liderazgo local en 14,44 s con el Uno vigente. El LED y la nube requieren un mandato del PC. El alcance local y el apagado completo del PC quedan para la demostración.
 
 ### 3 · Broker detenido
 
