@@ -36,7 +36,7 @@ ElecFreaks indica rango de 2 a 400 cm y precisión nominal de hasta 3 mm para el
 
 ### 7. Límite del plan gratuito
 
-El diseño evita depender de que una cuenta de servicio pueda crear archivos propios en Mi unidad. Usa Apps Script con la identidad de quien posee la carpeta y una clave de aplicación. Los informes se guardan localmente para tolerar desconexiones y cuotas del servicio, y se reintentan con ID estable. El endpoint de la demo y sus cuotas efectivas quedan por verificar. La ejecución local evita depender del arranque de un runner para la alerta física.
+El diseño evita depender de que una cuenta de servicio pueda crear archivos propios en Mi unidad. Usa Apps Script con la identidad de quien posee la carpeta y una clave de aplicación. Los informes se guardan localmente para tolerar desconexiones y cuotas del servicio, y se reintentan con ID estable. El PC líder leyó la política y confirmó un informe de integración desde su cola hasta Drive. La ejecución local evita depender del arranque de un runner para la alerta física.
 
 Fuentes: [HC-SR04, ElecFreaks](https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf) · [Cuotas, Google Apps Script](https://developers.google.com/apps-script/guides/services/quotas) · [Rúbrica de Solemne 3].
 
@@ -72,4 +72,4 @@ Se compiló el firmware de ambas placas. El Nano confirmó una orden manual real
 
 El banco simula que el adaptador opcional rechaza una credencial. El agente toma la misma decisión y conserva el motivo de la regla. El despliegue utiliza reglas sin un servicio LLM. La validez de esa evidencia para la demostración se confirma con el docente.
 
-**Estado de entrega.** Telemetría real y paneles verificados. La carpeta del agente contiene sus archivos base. Quedan por completar los ensayos de caos en la maqueta, el ciclo con LED y Drive, la publicación de un modelo si gana en datos reales, el video y el tag de la versión final.
+**Estado de entrega.** Telemetría real, paneles e integración con Drive verificados. Quedan por completar los ensayos de caos pendientes en la maqueta, el ciclo automático con LED e informe, la publicación de un modelo si gana en datos reales, el video y el tag de la versión final.
