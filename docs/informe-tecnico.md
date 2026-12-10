@@ -2,7 +2,7 @@
 
 ## Informe técnico de aproximación al acceso
 
-**Grupo C · 8 de diciembre de 2026**
+**Grupo C · 9 de diciembre de 2026**
 
 El Uno R3 mide distancia ultrasónica en D4/D5 y sonido digital en D6. Transmite a la Raspberry Pi Zero 2 W por UART GPIO con adaptación de nivel. El Nano 33 BLE mide PIR en D6 y radar en D7, y acciona su LED integrado. Su enlace con el PC es USB serie. La red local entre Pi y PC usa Ethernet sobre USB Gadget debido a la avería del Wi-Fi. El BH1750 averiado queda fuera del montaje de esta versión.
 
@@ -16,7 +16,7 @@ La política permite encender el LED durante 4 s si la proyección decreciente a
 
 ### 3. Comparación con persistencia
 
-En la serie **simulada** de laboratorio el modelo obtuvo **64,39 cm de MAE**, frente a **99,98 cm** de persistencia. Ambos usan los mismos 433 ejemplos de validación después de un corte temporal con margen; se usaron 943 ejemplos de entrenamiento. El ajuste usa la variación de distancia en los 2 s anteriores. El ensayo de distancia constante produjo MAE 0 para ambos; la compuerta rechazó el empate. Queda pendiente medir MAE en datos reales. Solo se publica un modelo real con MAE estrictamente inferior y artefacto verificable.
+Al horizonte de 20 s, modelo y persistencia empataron en **0,379 cm de MAE** en el primer piloto y **1,565 cm** en el segundo, con 298 y 81 ejemplos de validación. El tercero tuvo **446 ecos válidos de 2.242 muestras reales** y un empate de **62,346 cm** en 43 ejemplos de validación. La compuerta rechazó las tres versiones. El próximo ensayo debe comprobar el eco con el blanco fijo a varias distancias antes de recolectar recorridos completos.
 
 <!-- page -->
 
@@ -46,15 +46,15 @@ Fuentes: [HC-SR04, ElecFreaks](https://cdn.sparkfun.com/datasheets/Sensors/Proxi
 
 ### 1 · Retiro de un Arduino
 
-Prueba automática de caducidad y separación de histórico. En la maqueta, retirar cada nodo por turno y registrar el tiempo hasta que figure fuera de línea (meta <30 s), junto con una captura de la otra placa enviando.
+Los dos paneles mostraron secuencias crecientes por SSE. Al detener el puente del Nano, la Pi lo registró fuera de línea en 0,36 s y el Uno avanzó 295 secuencias durante el ensayo. El Nano se recuperó en ambos paneles. Queda repetir retirando físicamente cada cable, con una meta de 30 s.
 
 ### 2 · Pérdida y retorno del líder
 
-Con reloj controlado se verificó vencimiento a 15 s y devolución de la autoridad al recuperar la Pi. Una orden de un mandato anterior se descartó. Cronometrar el apagado y la asunción del PC (meta <30 s), y registrar que la distancia actual desaparece mientras el histórico sigue disponible.
+En la maqueta, el PC asumió en 17,66 s al suspender el backend de la Pi. Al detener el backend del PC, la Pi mostró liderazgo local en 14,44 s y el Uno avanzó 73 secuencias. El panel del anfitrión que quedó activo respondió en ambos ensayos. El mandato del PC sigue siendo necesario para el LED y la nube. Falta repetir el ensayo con apagado completo y confirmar el alcance de la Pi aislada con el docente.
 
 ### 3 · Broker detenido
 
-En dos Mosquitto reales conectados por loopback, se detuvo y reinició el de Pi. Las nueve lecturas de prueba llegaron al PC con secuencias 0 a 8, en orden y sin filas duplicadas. La placa del ensayo fue sustituida por entradas de prueba. Falta repetir en el enlace USB de la maqueta.
+En la maqueta se detuvo el broker de Windows durante 9,03 s y el de la Zero 2 W durante 10,05 s en otro ensayo. La réplica se recuperó 8,44 s y 5,05 s después de los respectivos reinicios. Los lotes del Uno fueron de 46 y 43 lecturas y los del Nano de 37 y 34, sin huecos ni duplicados dentro de cada sesión.
 
 ### 4 · Corte de internet
 
@@ -62,14 +62,14 @@ La misma red LAN presta el panel y el control manual. La caché del modelo valid
 
 ### 5 · ACL y orden vencida
 
-El usuario Uno recibió un PUBACK de denegación al publicar en el canal de órdenes. Un banco C++ que ejecuta el sketch del Nano con reloj y pines simulados comprobó expiración, rechazo de ID repetido, fin de pulso y watchdog de 60 s. Falta capturar el ACK negativo del Nano real y el LED apagado.
+El Mosquitto de Windows devolvió PUBACK 135 al publicar con la identidad del Nano en el canal de órdenes. Al enviar una orden vencida directamente por USB serie, el Nano real devolvió `ok:false` con el LED apagado. El firmware reportó modo seguro 59 s después de detener el puente. El banco C++ comprobó además que rechaza un ID repetido.
 
 ### 6 · Aproximación al acceso
 
-Se compiló el firmware de ambas placas. Falta un ciclo con datos, modelo y LED reales, más el informe Drive. Registrar hora de predicción y vídeo del LED y comprobar que su diferencia es menor al horizonte seleccionado.
+Se compiló el firmware de ambas placas. El Nano confirmó una orden manual real y reportó el LED encendido durante 4,02 s. Falta provocar una acción automática con un modelo aprobado y comprobar que la alerta y el informe aparecen en Drive. Medir el tiempo desde la predicción hasta el LED.
 
 ### 7 · LLM indisponible
 
-Un adaptador opcional que falla produjo la misma decisión y el mismo motivo que la ejecución por reglas. La regla local permanece disponible sin un servicio LLM.
+El banco simula que el adaptador opcional rechaza una credencial. El agente toma la misma decisión y conserva el motivo de la regla. El despliegue utiliza reglas sin un servicio LLM. La validez de esa evidencia para la demostración se confirma con el docente.
 
-**Estado de entrega.** Validación de software local y archivos base del agente verificados en Drive. Quedan por completar las mediciones físicas, la publicación del modelo real si supera la compuerta, el despliegue del endpoint de Drive, el registro audiovisual y la etiqueta de la versión final.
+**Estado de entrega.** Telemetría real y paneles verificados. La carpeta del agente contiene sus archivos base. Quedan por completar los ensayos de caos en la maqueta, el ciclo con LED y Drive, la publicación de un modelo si gana en datos reales, el video y el tag de la versión final.

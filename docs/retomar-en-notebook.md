@@ -39,7 +39,7 @@ Invoke-RestMethod http://127.0.0.1:8001/api/estado |
 | Prueba | Resultado y evidencia a adjuntar al PR |
 | --- | --- |
 | 1 · Arduino retirado | Tiempo a fuera de línea por placa, captura del nodo sano. |
-| 2 · Líder apagado y recuperado | Tiempo al mandato PC, captura de pronóstico suspendido, mandato de regreso y registro de órdenes. |
+| 2 · Líder apagado y recuperado | Tiempo al mandato PC con Pi apagada y al liderazgo local Pi con PC apagado. Registrar panel accesible, alcance, órdenes y mandato al regreso. |
 | 3 · Mosquitto detenido | Secuencias antes y después, verificación de huecos y duplicados dentro de la misma sesión. |
 | 4 · Internet cortado | Evidencia de control local y de un informe que se sincronizó al recuperar salida. |
 | 5 · ACL y expiración | PUBACK de rechazo y ACK del Nano para una orden vencida en el banco serie. |

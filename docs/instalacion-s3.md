@@ -13,6 +13,8 @@ Usar el puerto USB de datos de la Zero 2 W. Habilitar USB Gadget siguiendo la se
 
 Para la nube desde la Pi, habilitar Conexión compartida a Internet de Windows (ICS) hacia el adaptador USB. Revisar las IP después del cambio. Configurar en Pi gateway hacia el PC y DNS cuando use ICS. Si la Pi queda sin salida, arrancar el backend PC con `PREFER_PC=1` para que tome las funciones de nube. Mantener el broker y el backend Pi activos para conservar distancia. Para volver a preferir la Pi usar `PREFER_PC=0`; el árbitro pone en cuarentena el mandato anterior al reiniciar.
 
+En prueba de relevo, abrir `/api/estado` y registrar `lider`, `liderazgo_local` y los nodos vigentes. Tras 15 s sin contacto con el PC, la Pi se indica como líder local y mantiene su panel y su nodo. El LED y la sincronización requieren el PC. Para confirmar el panel con el PC apagado, abrirlo desde la propia Pi o desde otro equipo con un camino de red hacia ella.
+
 ## Raspberry Pi
 
 Asegurar que `/dev/serial0` apunta al UART GPIO y deshabilitar la consola serie. Ver configuración de UART en la [guía anterior](integracion-final.md). Dar acceso al usuario local mediante el grupo de puerto serie de la distribución, normalmente `dialout`. En `.env` usar `MICRO_HOST=pi` y `SERIAL_PORT=/dev/serial0`.
@@ -55,6 +57,8 @@ En otra terminal, desde la raíz del repositorio:
 ```
 
 Abrir `http://127.0.0.1:8001/` en PC o `http://192.168.137.2:8001/` para el panel de la Pi. Usar el token manual y confirmar la acción en el panel. El resultado HTTP 202 indica publicación, el estado MQTT del Nano confirma aplicación. El diagnóstico anterior puede ejecutarse por separado mediante `python -m backend` y los sketches anteriores, con su propia base y sin competir por el puerto.
+
+Para escuchar solo en el propio equipo y en Ethernet USB, repetir `--host` con `127.0.0.1` y la IP de ese equipo en el enlace. El panel local permanece accesible por `127.0.0.1` si se interrumpe el enlace USB mientras el backend está en ejecución.
 
 Para recuperar el servicio tras un arranque, instalar las [unidades de usuario de ejemplo](../scripts/systemd/) en `~/.config/systemd/user/` de la Pi, ajustando la ruta del repositorio. Habilitar `microp-broker` y `microp-backend` con `systemctl --user enable --now microp-broker microp-backend`. Usar `loginctl enable-linger` para el usuario si debe arrancar sin sesión. En Windows, crear dos tareas con disparador al iniciar el sistema, ejecutadas con la cuenta del montaje y reinicio si fallan. Usar `broker/local` como directorio inicial del broker y la raíz del repositorio para el backend. Ejecutar primero la prueba en primer plano para confirmar puertos y permisos.
 

@@ -15,4 +15,4 @@
 
 Se aplica la adaptación autorizada por el docente según el encargo. Se usa un Arduino por anfitrión. El Uno conecta por UART GPIO con adaptación de nivel. El Nano usa USB serie. La Pi se une a Windows por Ethernet USB Gadget debido al Wi-Fi averiado. El BH1750 averiado queda fuera del flujo de datos. El LED representa una alerta, sin operar una cerradura.
 
-El árbitro vive en el PC porque el Nano está conectado a él. Ante pérdida del enlace USB, el PC puede asumir después del vencimiento del mandato y la Pi conserva captura de distancia y sonido en su base local. La aprobación formal de esta ficha y los parámetros definitivos se confirman con el docente y el montaje.
+El árbitro vive en el PC porque el Nano está conectado a él. Si se pierde el enlace USB, el PC puede asumir el mandato compartido y la Pi conserva su panel y mediciones con liderazgo local. El requisito de relevo con alcance completo ante la caída del PC debe confirmarse con el docente para este montaje. La aprobación formal de la ficha y los parámetros definitivos se confirman con el docente y el montaje.

@@ -1,4 +1,5 @@
 """Autorizacion de maqueta. Nunca usa una prediccion como permiso."""
+from contextlib import ExitStack
 import csv
 import io
 import json
@@ -26,6 +27,7 @@ class Access:
     def __init__(self, service):
         self.service, self.store = service, service.store
         self.lock = service.experiments.lock
+        self.attempt_lock = threading.Lock()
         self.pin = PinVerifier(service.settings.pin_file)
         self.active = False
         self.phase, self.reason = 'idle', 'Activa el modo con ambas capturas en curso.'
@@ -162,9 +164,15 @@ class Access:
         if not valid_pin(pin):
             raise ValidationError('El PIN debe contener seis digitos.')
         request_id = str(uuid.UUID(request_id))
-        if not self.lock.acquire(blocking=False):
-            raise BackendError('Hay otra operacion en curso; consulta el estado antes de enviar otro intento.')
-        try:
+        busy = 'Hay otra operacion en curso; consulta el estado antes de enviar otro intento.'
+        with ExitStack() as locks:
+            if not self.attempt_lock.acquire(blocking=False):
+                raise BackendError(busy)
+            locks.callback(self.attempt_lock.release)
+            # La supervisión comparte este bloqueo para revisar el estado y registrar incidencias.
+            if not self.lock.acquire(timeout=0.15):
+                raise BackendError(busy)
+            locks.callback(self.lock.release)
             with self.store.access() as db:
                 old = db.execute('SELECT * FROM access_attempts WHERE request_id=?', (request_id,)).fetchone()
             if old:
@@ -204,8 +212,6 @@ class Access:
                 return self._respond(self._finish(request_id, 'unconfirmed', 'unconfirmed', self.reason))
             return self._respond(self._finish(request_id, 'allowed' if accepted else 'denied', 'confirmed',
                                                'PIN permitido; senal aceptada por Nano.' if accepted else 'PIN rechazado.'))
-        finally:
-            self.lock.release()
 
     def export(self):
         with self.store.access() as db:
