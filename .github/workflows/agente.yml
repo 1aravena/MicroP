@@ -1,0 +1,25 @@
+name: Agente de aproximación
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: microp-agente
+  cancel-in-progress: false
+jobs:
+  reglas:
+    runs-on: ubuntu-latest
+    env:
+      TEAM: ${{ vars.TEAM || 'eqC' }}
+      HF_DATASET: ${{ vars.HF_DATASET }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HORIZON_S: ${{ vars.HORIZON_S || '20' }}
+      DRIVE_URL: ${{ secrets.DRIVE_URL }}
+      DRIVE_KEY: ${{ secrets.DRIVE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-s3.txt
+      - run: python -m agente.agente actions

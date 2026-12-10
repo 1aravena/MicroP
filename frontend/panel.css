@@ -1,0 +1,12 @@
+h2 { margin: 0; font-size: 1rem; }
+.metricas, .operacion { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.operacion { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.valor { font-size: clamp(1.4rem, 3vw, 2.3rem); font-weight: 700; margin-top: .55rem; }
+.metricas p, .operacion p { margin-bottom: 0; }
+.alertas { border-radius: 10px; background: var(--message-bg); color: var(--message-text); padding: .7rem 1rem; }
+.alertas[data-degradado="true"] { background: #fff0d4; color: #663c00; }
+.status-chip { border-radius: 16px; padding: .45rem .8rem; background: var(--brand); color: var(--brand-text); margin: 0; }
+.chart-wrap { position: relative; }
+.control-manual label { display: grid; gap: .2rem; margin: .8rem 0; }
+.control-manual input { padding: .4rem; border: 1px solid var(--border-strong); border-radius: 6px; }
+@media (max-width: 680px) { .metricas, .operacion { grid-template-columns: 1fr; gap: 0; } }

@@ -1,4 +1,40 @@
-# Deteccion y seguridad de acceso · Grupo C · Solemne 2
+# MicroP · Solemne 3 · Grupo C
+
+Monitor de aproximación a un acceso de maqueta. El Uno mide distancia y sonido y se conecta por UART a la Raspberry Pi Zero 2 W. El Nano mide PIR y radar, controla el LED integrado y se conecta al PC por USB. Dos brokers Mosquitto comparten telemetría en Ethernet sobre USB Gadget. Ambos equipos sirven FastAPI, SQLite y un panel local. La Pi lidera habitualmente con un mandato arbitrado por el PC.
+
+1. Preparar los firmwares, el enlace USB, Mosquitto y ambos backends con la [guía de instalación](docs/instalacion-s3.md).
+2. Abrir el panel en el puerto 8001 de la máquina correspondiente. Usar `python -m backend.solemne3` desde la raíz del repositorio.
+3. Verificar lecturas y orden manual. Entrenar con datos reales y habilitar Drive para el ciclo predictivo de la demo.
+
+La [ficha](docs/ficha.md) contiene el cableado y la calibración provisional. El [diagrama](docs/arquitectura.md) explica la autoridad durante fallas. La [guía para retomar desde el notebook](docs/retomar-en-notebook.md), la [matriz de evidencia](docs/matriz.md), el [informe técnico](docs/informe-tecnico.pdf) y el [guion de respaldo](docs/video-respaldo.md) acompañan la entrega.
+
+## Tópicos MQTT
+
+Todos los tópicos usan QoS 1. Sustituir `eqC` por `TEAM`. Los permisos y el bridge se generan con `python -m broker.generar`.
+
+| Tópico bajo `micro/eqC/` | Publica | Retenido |
+| --- | --- | --- |
+| `nodo/{uno,nano}/telemetria` | Puente del nodo | No |
+| `nodo/{uno,nano}/estado` | Puente del nodo y Last Will | Sí |
+| `nodo/{uno,nano}/acuse` | Backend del otro equipo tras guardar la lectura | No |
+| `cluster/lider` | Backend líder cada 5 s | Sí, el backend descarta latidos de más de 15 s |
+| `actuador/led/cmd` | Backend para manual, agente líder para automática | No |
+| `actuador/led/estado` | Puente Nano | Último estado sí, acuses no |
+| `agente/decision` | Agente vía líder | No |
+| `cluster/modelo` | Backend líder, réplica de caché al respaldo | Sí |
+
+## API local
+
+`GET /api/lecturas?nodo=&desde=`, `GET /api/estado`, `GET /api/decisiones`, `POST /api/actuador/led`, `GET /api/stream` (SSE) y `GET /api/salud`.
+
+El POST manual requiere `Authorization: Bearer …`, `id`, `accion`, `duracion_s` y `confirmar: true`. Las claves se configuran mediante el [.env de ejemplo](.env.example) y GitHub Secrets. El panel funciona sin CDN ni cuentas externas. Sin internet, las reglas usan las políticas y el modelo previamente validados en caché.
+
+El modelo compara MAE contra persistencia en un corte temporal. Los datos simulados solo se usan para probar el flujo. Las pruebas locales y los flujos de Actions aparecen en la [guía de instalación](docs/instalacion-s3.md). Usamos Codex para implementar, depurar y documentar esta versión.
+
+<details>
+<summary>Documentación de Solemne 2 y diagnóstico anterior</summary>
+
+## Detección y seguridad de acceso · Solemne 2
 
 Sistema de adquisicion, ensayos, autorizacion e inferencia para **Uno R3 maestro, Nano 33 BLE esclavo y Raspberry Pi Zero 2 W**. El Uno coordina al Nano por UART D2/D3 y enlaza por GPIO con Raspberry. El PC abre el panel mediante red USB. Se conserva el diagnostico USB independiente de etapas anteriores.
 
@@ -191,3 +227,5 @@ La validacion fisica de Uno/Nano permanece pendiente hasta completar esos puntos
 - [RCWL-0516: documentacion Arduino](https://store.arduino.cc/products/microwave-motion-radar).
 
 Utilizar estas fuentes como referencia del componente y contrastarlas con el modelo y modulo realmente instalado.
+
+</details>

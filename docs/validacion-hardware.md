@@ -1,5 +1,7 @@
 # Validacion fisica pendiente · Grupo C
 
+Esta pauta corresponde a la integración anterior de `arduino/`. Para el cableado y los resultados de la Solemne 3, consultar la [ficha vigente](ficha.md) y la [matriz de evidencia](matriz.md).
+
 Esta pauta debe completarla quien tiene los equipos. Las pruebas automatizadas usan mensajes y perifericos simulados y **no acreditan que este montaje fisico haya sido probado**.
 
 Modelos confirmados por el equipo: Uno R3 maestro, Nano 33 BLE esclavo y Zero 2 W. Ver la [pauta de integracion final](integracion-final.md#pauta-final-con-equipos-reales). Nano TX va a D2 del Uno y Nano RX a D3, con niveles adecuados; Uno enlaza a GPIO14/15 de Raspberry. Estos datos no acreditan validacion de sensores, alimentacion o LED.
