@@ -34,7 +34,8 @@ class PeerUnavailable(Rejected):
 class Runtime:
     def __init__(self, settings, wall=time, clock=monotonic, mqtt=Mqtt):
         self.settings = settings
-        self.wall, self.clock = wall, clock
+        self.system_wall, self.clock = wall, clock
+        self.clock_offset = 0.0
         self.store = Store(settings.db)
         self.stop = Event()
         self.actuation_lock = RLock()
@@ -76,6 +77,9 @@ class Runtime:
 
     def topic(self, relative):
         return f"{self.settings.root}/{relative}"
+
+    def wall(self):
+        return self.system_wall() + self.clock_offset
 
     def start(self):
         from .s3_cloud import run_cloud
@@ -286,6 +290,7 @@ class Runtime:
                     return
                 self.lease = self.arbiter.grant("pc")
         else:
+            sent_at = self.system_wall()
             try:
                 data = self.request_pc("/interno/concesion", {})
                 mandate = data.get("mandato") if isinstance(data, dict) else None
@@ -298,6 +303,12 @@ class Runtime:
                 self.last_pc_contact = max(self.last_pc_contact, start)
             else:
                 self.last_pc_contact = max(self.last_pc_contact, start)
+                elapsed = self.clock() - start
+                if isinstance(data, dict) and data.get("ts") and elapsed <= 1:
+                    try:
+                        self.clock_offset = epoch(data["ts"]) - (sent_at + elapsed / 2)
+                    except ValueError:
+                        log.warning("Hora inválida recibida del árbitro")
         term = self.term()
         if term:
             heartbeat = Heartbeat(maquina=self.settings.host, mandato=term, ts=stamp(self.wall()))

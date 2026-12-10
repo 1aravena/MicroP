@@ -147,7 +147,7 @@ def test_two_backends_transfer_authority_over_http(system, tmp_path, monkeypatch
     assert pc_client.post("/interno/concesion").status_code == 401
 
     def factory(config):
-        return Runtime(config, wall=clock, clock=clock, mqtt=FakeMqtt)
+        return Runtime(config, wall=lambda: clock() - 12, clock=clock, mqtt=FakeMqtt)
 
     config = replace(pc.settings, host="pi", db=tmp_path / "pi.sqlite")
     app = create_app(config, factory, start_workers=False)
@@ -159,6 +159,7 @@ def test_two_backends_transfer_authority_over_http(system, tmp_path, monkeypatch
         pi.tick_cluster()
         original = pi.term()
         assert original and not pc.term()
+        assert pi.is_recent(stamp(clock())) and abs(pi.wall() - clock()) < 0.01
         assert pc.state()["lider"] == "pi"
         feed(pc, "uno", clock)
         assert pc.state()["nodos"]["uno"]["vigente"]

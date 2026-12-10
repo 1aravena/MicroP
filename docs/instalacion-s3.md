@@ -4,12 +4,14 @@
 
 - Python 3.12 recomendado en PC y Raspberry, Mosquitto 2.0.21 o posterior y Arduino CLI o IDE. El workflow de Linux usa Debian Trixie, la misma base recomendada para USB Gadget en la Pi. Instalar dependencias antes de probar sin internet. Si la Pi aún no tiene salida, descargar ruedas para su arquitectura desde un equipo con acceso y transferirlas por USB.
 - Compilar y cargar `firmware/uno/uno.ino` para `arduino:avr:uno` y `firmware/nano/nano.ino` para `arduino:mbed_nano:nano33ble`. Usar los pines de [la ficha](ficha.md) y la adaptación de nivel del montaje. Para flashear Uno aislar temporalmente los periféricos del UART D0/D1 según el montaje. Identificar el puerto del Nano después de cargar el sketch.
-- Mantener sincronizados los relojes UTC antes de cortar internet. Una diferencia de más de 2 s invalida comparaciones de frescura. Respaldar los datos SQLite antes de sustituir un equipo.
+- Mantener el reloj UTC del PC sincronizado antes de cortar internet. El backend de la Pi corrige su referencia de hora con la respuesta autenticada del PC por la LAN USB, incluso cuando el PC no concede el mandato. Esto no modifica el reloj del sistema de la Pi. Si arranca aislada, usa su hora local hasta volver a contactar el PC. Respaldar los datos SQLite antes de sustituir un equipo.
 - Copiar `.env.example` a `.env` en cada máquina. El repositorio ignora `.env`, `broker/local/` y `data/`.
 
 ## Enlace USB Pi ↔ PC
 
 Usar el puerto USB de datos de la Zero 2 W. Habilitar USB Gadget siguiendo la sección de red USB de [la integración anterior](integracion-final.md#red-por-usb-hacia-windows). Dar direcciones privadas en la misma subred al adaptador de Windows y a la interfaz `usb0` de la Pi. La configuración de ejemplo usa Windows `192.168.137.1` y Pi `192.168.137.2`, máscara /24. Confirmar las IP con `ipconfig` e `ip addr`; ajustarlas en `PC_USB_IP`, `PC_URL` y `PI_URL` en ambos hosts. Permitir TCP 1883 y 8001 en Windows para esa interfaz/subred, y TCP 8001 en la Pi para la misma red. Mantener el puerto MQTT de la Pi en loopback. Evitar publicar estos puertos hacia internet.
+
+En el perfil USB Gadget compartido, la Pi usa `10.12.194.1/28`. En la maqueta se asignó `10.12.194.6/28` de forma fija al adaptador RNDIS de Windows, sin puerta de enlace en ese adaptador. Así, el bridge y la API del PC conservan su destino cuando la Pi reinicia y Windows vuelve a detectar la interfaz.
 
 Para la nube desde la Pi, habilitar Conexión compartida a Internet de Windows (ICS) hacia el adaptador USB. Revisar las IP después del cambio. Configurar en Pi gateway hacia el PC y DNS cuando use ICS. Si la Pi queda sin salida, arrancar el backend PC con `PREFER_PC=1` para que tome las funciones de nube. Mantener el broker y el backend Pi activos para conservar distancia. Para volver a preferir la Pi usar `PREFER_PC=0`; el árbitro pone en cuarentena el mandato anterior al reiniciar.
 

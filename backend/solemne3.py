@@ -17,7 +17,7 @@ import uvicorn
 from agente.reglas import Policy
 from .s3_config import Settings
 from .s3_runtime import Rejected, Runtime
-from .s3_wire import Command, Id, Manual, Node, Proposal, Timestamp, Wire, epoch
+from .s3_wire import Command, Id, Manual, Node, Proposal, Timestamp, Wire, epoch, stamp
 
 ROOT = Path(__file__).resolve().parents[1]
 Authorization = Annotated[str | None, Header()]
@@ -115,7 +115,7 @@ def create_app(settings=None, runtime_factory=Runtime, start_workers=True):
             raise HTTPException(404)
         with runtime.actuation_lock:
             lease = runtime.arbiter.grant("pi") if runtime.backend_mqtt.subscribed.is_set() else None
-        return {"mandato": lease.term} if lease else None
+        return {"mandato": lease.term if lease else None, "ts": stamp(runtime.wall())}
 
     @app.post("/interno/autorizar", include_in_schema=False)
     def reserve(order: Command, authorization: Authorization = None):
