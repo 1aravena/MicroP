@@ -1,7 +1,7 @@
 """Compuerta de publicación para ejecución local o en GitHub Actions."""
 import argparse
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import os
 
 from dotenv import load_dotenv
@@ -13,17 +13,24 @@ from modelo.pronostico import canonical, fit, verify
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", type=Path, help="Lecturas locales JSONL para pruebas")
+    input_source = parser.add_mutually_exclusive_group()
+    input_source.add_argument("--input", type=Path, help="Lecturas locales JSONL para pruebas")
+    input_source.add_argument("--captura", default="", help="Archivo de lecturas de una toma real en Hugging Face")
     parser.add_argument("--simulado", action="store_true")
     parser.add_argument("--publicar", action="store_true")
     parser.add_argument("--salida", type=Path, default=Path("data/entrenamiento"))
     args = parser.parse_args()
     if args.publicar and (args.simulado or args.input):
         parser.error("La publicación requiere lecturas reales del repositorio Hugging Face")
+    if args.captura:
+        capture = PurePosixPath(args.captura)
+        if (args.simulado or not args.captura.startswith("lecturas/") or capture.suffix != ".jsonl"
+                or ".." in capture.parts or "\\" in args.captura):
+            parser.error("La captura debe ser un archivo real lecturas/*.jsonl en Hugging Face")
     load_dotenv()
     repo, token = os.getenv("HF_DATASET", ""), os.getenv("HF_TOKEN", "")
     rows = ([json.loads(line) for line in args.input.read_text(encoding="utf-8").splitlines() if line.strip()]
-            if args.input else read_dataset(repo, token))
+            if args.input else read_dataset(repo, token, paths=[args.captura] if args.captura else None))
     horizon = int(os.getenv("HORIZON_S", "20"))
     source = "simulada" if args.simulado else "real"
     artifact = fit(rows, horizon, source)
@@ -32,6 +39,8 @@ def main():
     passed = metrics["mae_modelo_cm"] < metrics["mae_persistencia_cm"]
     result = {"version": body["version"], "fuente": source, "horizonte_s": horizon,
               "aprobado": passed, **metrics}
+    if args.captura:
+        result["captura"] = args.captura
     print(json.dumps(result))
     atomic_json(args.salida / "metricas.json", result)
     if passed:
