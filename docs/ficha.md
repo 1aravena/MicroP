@@ -9,7 +9,7 @@
 | Horizonte | 20 s provisionales mediante `HORIZON_S`. Ajustar con aproximaciones reales y medición de predicción, decisión, enlace y LED. Cambiar el horizonte requiere otro entrenamiento. |
 | Actuador | LED integrado del Nano, señal visible de aproximación en la maqueta. |
 | Regla | Encender si la distancia pronosticada disminuye y queda por debajo de 45 cm. Duración 4 s. Ambos valores son provisionales y se controlan en `politicas.json`. |
-| Estado seguro | LED apagado al arrancar, al completar la duración y tras 60 s sin orden válida ni latido. |
+| Comportamiento del LED | Arranca apagado y se apaga al terminar la duración de cada orden. Se retiró el modo seguro de 60 s sin comunicación exigido por la pauta. |
 | Límites provisionales | Hasta 6 acciones y 6 alertas en una hora, con 60 s entre acciones. Una orden manual confirmada tiene prioridad por 600 s. |
 | Datos | Sensores reales separados de las series simuladas. El entrenamiento de producción usa distancia real y la compuerta MAE. |
 
