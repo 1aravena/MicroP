@@ -17,6 +17,7 @@ def main():
     input_source.add_argument("--input", type=Path, help="Lecturas locales JSONL para pruebas")
     input_source.add_argument("--captura", default="", help="Archivo de lecturas de una toma real en Hugging Face")
     parser.add_argument("--simulado", action="store_true")
+    parser.add_argument("--filtrar-ecos", action="store_true", help="Ajusta el pronóstico a los ecos de fondo del Uno")
     parser.add_argument("--publicar", action="store_true")
     parser.add_argument("--salida", type=Path, default=Path("data/entrenamiento"))
     args = parser.parse_args()
@@ -33,7 +34,7 @@ def main():
             if args.input else read_dataset(repo, token, paths=[args.captura] if args.captura else None))
     horizon = int(os.getenv("HORIZON_S", "20"))
     source = "simulada" if args.simulado else "real"
-    artifact = fit(rows, horizon, source)
+    artifact = fit(rows, horizon, source, filtrar_ecos=args.filtrar_ecos)
     body = artifact["modelo"]
     metrics = body["metricas"]
     passed = metrics["mae_modelo_cm"] < metrics["mae_persistencia_cm"]
@@ -41,6 +42,8 @@ def main():
               "aprobado": passed, **metrics}
     if args.captura:
         result["captura"] = args.captura
+    if args.filtrar_ecos:
+        result["filtrar_ecos"] = True
     print(json.dumps(result))
     atomic_json(args.salida / "metricas.json", result)
     if passed:
